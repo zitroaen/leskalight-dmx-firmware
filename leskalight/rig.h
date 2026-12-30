@@ -12,11 +12,11 @@ const size_t MAX_RIG_BYTES = 16000;
 
 // Funktion eines Kanals. Die Namen stehen so auch in der gespeicherten Datei.
 enum Funktion : uint8_t { F_FIXED, F_PAN, F_PAN_FINE, F_TILT, F_TILT_FINE, F_SPEED, F_DIMMER, F_STROBE,
-                          F_RED, F_GREEN, F_BLUE, F_WHITE, F_AMBER, F_UV, F_ROTATION, F_ANZAHL };
+                          F_RED, F_GREEN, F_BLUE, F_WHITE, F_AMBER, F_UV, F_ROTATION, F_FOG, F_ANZAHL };
 const char *const FUNKTION_NAME[F_ANZAHL] = {"fixed", "pan", "pan_fine", "tilt", "tilt_fine", "speed", "dimmer", "strobe",
-                                             "red", "green", "blue", "white", "amber", "uv", "rotation"};
+                                             "red", "green", "blue", "white", "amber", "uv", "rotation", "fog"};
 
-const char *const ROLLEN_NAME[] = {"all", "mover", "wash", "strobe", "effect", "pixel"};
+const char *const ROLLEN_NAME[] = {"all", "mover", "wash", "strobe", "effect", "pixel", "fog"};
 
 struct Kanal { Funktion f; uint8_t aus, min, max; };   // "aus" gilt bei Wert 0, sonst min bis max
 
@@ -26,6 +26,7 @@ struct Fixture {
   float panBereich, tiltBereich, panVersatz, tiltVersatz;   // in Grad
   float panTempo, tiltTempo;                                // Grad je Sekunde, so schnell folgen die Motoren
   bool panUmkehr, tiltUmkehr;
+  uint32_t ip; int leds;                                    // WLED-Geraet statt DMX, leds = 0 heisst DMX
   uint32_t kann;                                            // Bit je Funktion
   Kanal k[MAX_KANAELE];
   bool hat(Funktion f) const { return kann & (1u << f); }
@@ -34,7 +35,7 @@ struct Fixture {
 struct Rig { int anzahl = 0; Fixture f[MAX_FIXTURES]; };
 
 // Was eine Lampe tun soll, unabhaengig vom Modell. Winkel in Grad: Pan 0 = nach vorne, Tilt 0 = senkrecht nach oben.
-struct Zustand { float dim = 0, r = 0, g = 0, b = 0, uv = 0, strobe = 0, rot = 0, pan = 0, tilt = 0; };
+struct Zustand { float dim = 0, r = 0, g = 0, b = 0, uv = 0, strobe = 0, rot = 0, pan = 0, tilt = 0, nebel = 0; };
 
 inline float grenze(float x, float a, float b) { return x < a ? a : x > b ? b : x; }   // NaN wird vorher aussortiert
 
@@ -56,6 +57,7 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
     if (gleich > 1) { snprintf(fehler, n, "Fixture Type „%.40s“ gibt es doppelt", name); return false; }
     float p = t["pan"] | 0.0f, q = t["tilt"] | 0.0f;
     if (!(p >= 0 && p <= 1080 && q >= 0 && q <= 1080)) { snprintf(fehler, n, "%.40s: Drehbereich 0 bis 1080 Grad", name); return false; }
+    if (t["wled"] | false) continue;                       // WLED hat keine Kanaele
     JsonArrayConst modes = t["modes"];
     if (modes.size() < 1 || modes.size() > 8) { snprintf(fehler, n, "%.40s: 1 bis 8 Modi", name); return false; }
     for (JsonObjectConst m : modes) {
@@ -85,6 +87,16 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
     JsonObjectConst typ;
     for (JsonObjectConst t : types) if (!strcmp(t["id"] | "", x["type"] | "")) typ = t;
     if (typ.isNull()) { snprintf(fehler, n, "%.40s: Fixture Type fehlt", name); return false; }
+    for (int i = 0; i < 7; i++) if (!strcmp(typ["role"] | "", ROLLEN_NAME[i])) f.rolle = i;
+    if (typ["wled"] | false) {
+      unsigned a, b, c, e; char rest;
+      f.leds = x["leds"] | 0;
+      if (sscanf(x["host"] | "", "%u.%u.%u.%u%c", &a, &b, &c, &e, &rest) != 4 || a > 255 || b > 255 || c > 255 || e > 255) { snprintf(fehler, n, "%.40s: IP-Adresse fehlt, zum Beispiel 192.168.1.60", name); return false; }
+      if (f.leds < 1 || f.leds > 1000) { snprintf(fehler, n, "%.40s: 1 bis 1000 LEDs", name); return false; }
+      f.ip = a << 24 | b << 16 | c << 8 | e;
+      f.kann = 1u << F_RED | 1u << F_GREEN | 1u << F_BLUE;
+      rig.anzahl++; continue;
+    }
     int mode = x["mode"] | 0;
     if (mode < 0 || mode >= (int)typ["modes"].size()) { snprintf(fehler, n, "%.40s: Modus gibt es nicht", name); return false; }
     for (JsonObjectConst c : typ["modes"][mode]["channels"].as<JsonArrayConst>()) {
@@ -97,7 +109,6 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
     if (f.adresse < 1 || f.adresse + f.kanaele - 1 > 512) { snprintf(fehler, n, "%.40s: Adresse muss zwischen 1 und %d liegen", name, 513 - f.kanaele); return false; }
     f.panBereich = typ["pan"] | 0.0f; f.tiltBereich = typ["tilt"] | 0.0f;
     f.panTempo = grenze(typ["panSpeed"] | 160.0f, 10, 2000); f.tiltTempo = grenze(typ["tiltSpeed"] | 110.0f, 10, 2000);
-    for (int i = 0; i < 6; i++) if (!strcmp(typ["role"] | "", ROLLEN_NAME[i])) f.rolle = i;
     f.panVersatz = x["panOffset"] | 0.0f; f.tiltVersatz = x["tiltOffset"] | 0.0f;
     if (!(fabsf(f.panVersatz) <= 540 && fabsf(f.tiltVersatz) <= 540)) { snprintf(fehler, n, "%.40s: Versatz zu groß", name); return false; }
     f.panUmkehr = x["panInvert"] | false; f.tiltUmkehr = x["tiltInvert"] | false;
@@ -142,6 +153,7 @@ inline void rechne(const Fixture &f, const Zustand &z, uint8_t *dmx) {
       case F_AMBER: v = a * farbe; break;
       case F_UV: v = uv * farbe; break;
       case F_ROTATION: v = z.rot; break;
+      case F_FOG: v = z.nebel; break;
       default: break;                                      // fixed und speed: immer der feste Wert
     }
     v = grenze(v, 0, 1);

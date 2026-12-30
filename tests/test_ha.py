@@ -1,0 +1,242 @@
+import asyncio
+import math
+import struct
+from types import SimpleNamespace
+
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+from aiosendspin.models.visualizer import BeatTiming
+from aiosendspin.noise.keys import Identity
+from aiosendspin.noise.trust_store import InMemoryServerPairingStore
+from aiosendspin.server.audio import AudioFormat
+from aiosendspin.server.roles.color.state import Color
+from aiosendspin.server.server import SendspinServer
+from homeassistant import config_entries
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.leskalight.const import DOMAIN
+from custom_components.leskalight.sendspin import neue_identitaet
+
+pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
+
+
+async def bis(bedingung, sek=12):
+    async with asyncio.timeout(sek):
+        while not bedingung():
+            await asyncio.sleep(0.05)
+
+
+async def freigeben(server, client_id):
+    """Der Klick auf „Erlauben“, heißt je nach Version anders."""
+    await (getattr(server, "approve_unpaired", None) or server.trust_unpaired)(client_id)
+
+
+async def richte_ein(hass, geraet, **optionen):
+    e = MockConfigEntry(domain=DOMAIN, unique_id="AA", data={"host": geraet.host, "identity": neue_identitaet()}, options=optionen)
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    return e
+
+
+def eid(hass, plattform, schluessel):
+    return er.async_get(hass).async_get_entity_id(plattform, DOMAIN, f"AA_{schluessel}")
+
+
+async def test_einrichten(hass, geraet):
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"host": "127.0.0.1:1"})
+    assert r["errors"] == {"base": "cannot_connect"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"host": f"http://{geraet.host}/"})
+    assert r["type"] == "create_entry" and r["data"]["host"] == geraet.host
+    await hass.async_block_till_done()
+
+
+async def test_bedienung(hass, geraet):
+    e = await richte_ein(hass, geraet)
+    eintraege = er.async_entries_for_config_entry(er.async_get(hass), e.entry_id)
+    print(sorted(x.entity_id for x in eintraege))
+    assert len(eintraege) == 6 + 7 + 4 + 6 + 1 + 5
+    ruf = hass.services.async_call
+
+    async def tu(bereich, dienst, schluessel, **daten):
+        await ruf(bereich, dienst, {"entity_id": eid(hass, bereich, schluessel), **daten}, blocking=True)
+        return geraet.befehle[-1]
+
+    assert await tu("select", "select_option", "energy", option="full") == {"set": {"energy": "full"}}
+    assert await tu("select", "select_option", "change", option="hold") == {"set": {"change": 0}}
+    assert await tu("select", "select_option", "palette", option="Neon") == {"set": {"palette": "Neon"}}
+    assert await tu("select", "select_option", "look", option="Ballyhoo") == {"cue": "Ballyhoo"}
+    assert await tu("switch", "turn_on", "blackout") == {"blackout": True}
+    assert await tu("button", "press", "next_look") == {"next": True}
+    assert await tu("number", "set_value", "lead", value=-50) == {"set": {"lead": -50}}
+    assert await tu("light", "turn_on", "show", brightness=128) == {"mode": "auto", "set": {"master": 0.502}}
+    assert await tu("light", "turn_off", "show") == {"mode": "off"}
+    assert await tu("light", "turn_on", "show", effect="Welle") == {"mode": "auto", "cue": "Welle"}
+    assert await tu("light", "turn_on", "fixture_2", rgb_color=[0, 0, 255], brightness=255) == {"ids": [2], "dim": 1.0, "r": 0, "g": 0, "b": 1.0}
+    await ruf(DOMAIN, "play_scene", {"look": "Feuer"}, blocking=True)
+    assert geraet.befehle[-1] == {"scene": "Feuer", "beats": 8}
+    await asyncio.sleep(0.5)
+    await e.runtime_data.async_refresh()
+    assert hass.states.get(eid(hass, "sensor", "bpm")).state == "124"
+    assert hass.states.get(eid(hass, "sensor", "ma_status")).state == "kein_music_assistant"
+    assert hass.states.get(eid(hass, "light", "show")).state == "off"  # Handbetrieb
+    assert await hass.config_entries.async_unload(e.entry_id)
+
+
+async def test_ki(hass, geraet):
+    from homeassistant.core import SupportsResponse
+
+    antworten = ['{"cues": {"Gold": [{"group": "mover", "movement": {"effect": "laser"}}]}, "sections": {"drop": ["Gold"]}}', 'Gern!\n{"cues": {"Gold": [{"group": "mover", "movement": {"effect": "circle"}}]}, "sections": {"drop": ["Gold"]}, "palettes": {"Edel": ["#ffaa00", "#ffffff", "#ff5500"]}}']
+    fragen = []
+
+    async def ki(call):
+        fragen.append(call.data)
+        return {"data": antworten[len(fragen) - 1]}
+
+    hass.services.async_register("ai_task", "generate_data", ki, supports_response=SupportsResponse.ONLY)
+    await richte_ein(hass, geraet)
+    await hass.services.async_call(DOMAIN, "create_show", {"name": "Silvester", "description": "Gold", "ai_task": "ai_task.ollama"}, blocking=True)
+    assert len(fragen) == 2 and "Unbekannte Bewegung" in fragen[1]["instructions"] and fragen[0]["entity_id"] == "ai_task.ollama"
+    assert geraet.shows["Silvester"]["sections"]["drop"] == ["Gold"]
+    await asyncio.sleep(0.6)
+    assert "Silvester" in hass.states.get(eid(hass, "select", "show_file")).attributes["options"]
+
+
+RATE, FMT = 48_000, AudioFormat(sample_rate=48_000, bit_depth=16, channels=2)
+
+
+def kick(sekunden):
+    aus = bytearray()
+    for n in range(int(RATE * sekunden)):
+        p = (n / RATE) % 0.5
+        aus += struct.pack("<h", int(math.exp(-p * 12) * math.sin(2 * math.pi * 60 * p) * 27000)) * 2
+    return bytes(aus)
+
+
+@pytest.fixture
+async def server(socket_enabled, monkeypatch):
+    s = SendspinServer(loop=asyncio.get_running_loop(), identity=Identity.generate(), server_name="Music Assistant", pairing_store=InMemoryServerPairingStore())
+    app = web.Application()
+    app.router.add_get(SendspinServer.API_PATH, s.on_client_connect)
+    t = TestServer(app, host="127.0.0.1")
+    await t.start_server()
+    monkeypatch.setattr("custom_components.leskalight.zentrale.SENDSPIN_PORT", t.port)
+    yield s
+    await t.close()
+    await s.close()
+
+
+async def test_musik_von_music_assistant(hass, geraet, server):
+    """Echter Sendspin-Server: Freigabe, Schläge, Farben. Die Schläge müssen auf der Geräteuhr stimmen."""
+    e = await richte_ein(hass, geraet, sendspin_host="127.0.0.1")
+    z = e.runtime_data
+    status = eid(hass, "sensor", "ma_status")
+    await bis(lambda: hass.states.get(status).state == "wartet_auf_freigabe")
+    await freigeben(server, z.verbindung.client_id)
+    await bis(lambda: hass.states.get(status).state == "verbunden")
+    gruppe = server.get_client(z.verbindung.client_id).group
+    strom = gruppe.start_stream()
+    gruppe.group_role("color").set_color(Color(primary=(220, 30, 60), accent=(30, 200, 220)))
+    pcm, schritt, beats = kick(9), RATE // 10 * 4, []
+    for o in range(0, len(pcm), schritt):
+        strom.prepare_audio(pcm[o : o + schritt], FMT)
+        start = await strom.commit_audio()
+        if not beats:
+            beats = [start + k * 500_000 for k in range(18)]
+            gruppe.group_role("visualizer").append_beat_schedule([BeatTiming(ts, k % 4 == 0) for k, ts in enumerate(beats)])
+        await strom.sleep_to_limit_buffer(1_500_000)
+    await asyncio.sleep(1)
+    spiel = [(t, d) for t, d in geraet.pakete if d["play"]]
+    assert len(spiel) > 20
+    from time import monotonic
+
+    # Soll: Serverzeit -> eigene Uhr -> Geräteuhr
+    soll = [(monotonic() * 1e6 + z.verbindung.eigene_zeit(b)) / 1000 + geraet.versatz for b in beats]
+    abw, voraus = [], []
+    for t, d in spiel[8:]:
+        nrs = [n for _, n in d["beats"]]
+        assert nrs == sorted(set(nrs))
+        for ms, n in d["beats"]:
+            i = min(range(len(soll)), key=lambda k: abs(soll[k] - ms))
+            abw.append(abs(soll[i] - ms))
+            assert (n % 4 == 0) == (i % 4 == 0)
+        if d["beats"]:
+            voraus.append(d["beats"][-1][0] - t)
+    print("Abweichung ms: max", max(abw), "Vorlauf ms: median", sorted(voraus)[len(voraus) // 2], "bpm", spiel[-1][1]["bpm"], "Bild", spiel[-1][1]["frames"][-1])
+    assert max(abw) < 12
+    assert abs(spiel[-1][1]["bpm"] - 120) < 0.5
+    assert max(b[3] for _, d in spiel for b in d["frames"]) > 0.6  # Bass erkannt
+    gruppe.stop_stream()
+    await bis(lambda: geraet.pakete[-1][1]["play"] == 0)
+    assert await hass.config_entries.async_unload(e.entry_id)
+
+
+class Liste(list):
+    def get(self, i):
+        return next((p for p in self if p.player_id == i), None)
+
+
+async def test_folgen_titel_songtext(hass, geraet, server, monkeypatch):
+    """Nachgebaute Music-Assistant-Integration: dem spielenden Player folgen, Titel, Farben, Szenen, Titelstil."""
+    e = await richte_ein(hass, geraet, sendspin_host="127.0.0.1")
+    z = e.runtime_data
+    await bis(lambda: z.verbindung.zustand != "getrennt")
+    await freigeben(server, z.verbindung.client_id)
+    await bis(lambda: z.verbindung.zustand == "verbunden")
+    import time
+
+    def spieler(i, name, **mehr):
+        return SimpleNamespace(player_id=i, name=name, available=True, enabled=True, type="player", playback_state="idle", synced_to=None, active_group=None, group_members=[], current_media=None, elapsed_time=None, elapsed_time_last_updated=None) if not mehr else SimpleNamespace(**(spieler(i, name).__dict__ | mehr))
+
+    media = SimpleNamespace(title="Wildfire", artist="Band", uri="library://track/1", source_id="q", palette=SimpleNamespace(primary=(200, 40, 40), accent=(40, 40, 200), background_dark=None), elapsed_time=19.0, elapsed_time_last_updated=time.time())
+    kueche, wohnen, ich = spieler("k", "Küche"), spieler("w", "Wohnzimmer", playback_state="playing", current_media=media), spieler(z.verbindung.client_id, "LeskaLight", type="light")
+    gruppen = []
+
+    class Players(Liste):
+        async def group(self, a, b):
+            gruppen.append((a, b))
+            if len(gruppen) == 1:
+                raise RuntimeError("Players cannot be grouped")
+            ich.synced_to = b
+
+    async def text(_):
+        return None, "[00:20.00]we are on fire\n"
+
+    mass = SimpleNamespace(players=Players([kueche, wohnen, ich]), player_queues=SimpleNamespace(get=lambda i: SimpleNamespace(current_item=SimpleNamespace(media_item="t"))), metadata=SimpleNamespace(get_track_lyrics=text))
+    monkeypatch.setattr(type(z), "mass", property(lambda s: mass))
+    await bis(lambda: any("track" in b for b in geraet.befehle))
+    assert z.folgt == "w" and gruppen[0] == (z.verbindung.client_id, "w")
+    assert next(b for b in geraet.befehle if "track" in b)["track"]["title"] == "Wildfire"
+    status = eid(hass, "sensor", "ma_status")
+    assert hass.states.get(status).state == "nicht_gruppiert" and "cannot be grouped" in hass.states.get(status).attributes["fehler"]
+    await bis(lambda: any(b.get("scene") == "Feuer" for b in geraet.befehle))  # ohne Gruppe kommt die Szene über HTTP
+    z._nicht_vor = 0
+    await bis(lambda: ich.synced_to == "w" and z.gruppenfehler is None)
+    # Titelstil merken, Titel wechseln, zurück
+    await hass.services.async_call("select", "select_option", {"entity_id": eid(hass, "select", "palette"), "option": "Feuer"}, blocking=True)
+    await asyncio.sleep(0.6)
+    await hass.services.async_call("button", "press", {"entity_id": eid(hass, "button", "remember_track")}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": eid(hass, "select", "palette"), "option": "Automatisch"}, blocking=True)
+    await asyncio.sleep(0.6)
+    wohnen.current_media = SimpleNamespace(**(media.__dict__ | {"title": "Anderes"}))
+    await bis(lambda: z.titel["title"] == "Anderes")
+    assert geraet.set["palette"] == ""
+    wohnen.current_media = media
+    await bis(lambda: geraet.set["palette"] == "Feuer")
+    wohnen.current_media = SimpleNamespace(**(media.__dict__ | {"title": "Anderes"}))
+    await bis(lambda: geraet.set["palette"] == "")
+    await hass.services.async_call("button", "press", {"entity_id": eid(hass, "button", "forget_track")}, blocking=True)
+    # Fester Player und Aus
+    await hass.services.async_call("select", "select_option", {"entity_id": eid(hass, "select", "follow"), "option": "Küche"}, blocking=True)
+    await bis(lambda: z.folgt == "k")
+    assert await hass.config_entries.async_unload(e.entry_id)
+
+
+async def test_titelstil_ohne_titel(hass, geraet):
+    await richte_ein(hass, geraet)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call("button", "press", {"entity_id": eid(hass, "button", "remember_track")}, blocking=True)

@@ -6,6 +6,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include "api.h"
+#include "ausgang.h"
 #include "seite.h"
 #include "update.h"
 
@@ -64,7 +65,7 @@ void sendeShow() { JsonDocument d; showNach(d.to<JsonObject>()); String s; seria
 
 void sendeStatus() {
   JsonDocument d;
-  d["version"] = FW_VERSION; d["update"] = updateStatus; d["updateReady"] = updateVerfuegbar();
+  d["id"] = WiFi.macAddress(); d["version"] = FW_VERSION; d["update"] = updateStatus; d["updateReady"] = updateVerfuegbar();
   d["wifi"] = online() ? WiFi.SSID() : String(); d["rssi"] = online() ? WiFi.RSSI() : 0; d["ip"] = WiFi.localIP().toString();
   d["uptime"] = millis() / 1000; d["packets"] = (uint32_t)pakete; d["heap"] = ESP.getFreeHeap();
   String s; serializeJson(d, s); antworte(200, s);
@@ -119,6 +120,9 @@ void starteNetz() {
   web.on("/api/rig", HTTP_POST, []() { aendere(speichereRig); });
   web.on("/api/status", HTTP_GET, sendeStatus);
   web.on("/api/show", HTTP_GET, sendeShow);
+  web.on("/api/show", HTTP_POST, []() { aendere(speichereShow); });
+  web.on("/api/show/delete", HTTP_POST, []() { aendere(loescheShow); });
+  web.on("/api/show/file", HTTP_GET, []() { String p = web.arg("name"); p = p == "Party" || !speicherDa ? String() : showDatei(p, false); if (p.length()) { File f = LittleFS.open(p); antworte(200, f.readString()); } else antworte(200, STANDARD_SHOW); });
   web.on("/api/live", HTTP_GET, sendeLive);
   web.on("/api/live", HTTP_POST, []() { aendere(live); });
   static const char *KOPF[] = {"X-LeskaLight"};
@@ -133,12 +137,13 @@ void pflegeNetz() {
   if (jetzt && !vorher) {
     Serial.printf("WLAN: verbunden, http://%s oder http://leskalight.local\n", WiFi.localIP().toString().c_str());
     if (einrichtung) beendeEinrichtung();
-    if (!mdnsAn && MDNS.begin("leskalight")) { MDNS.addService("http", "tcp", 80); mdnsAn = true; }
+    if (!mdnsAn && MDNS.begin("leskalight")) { MDNS.addService("http", "tcp", 80); MDNS.addService("leskalight", "tcp", 80); mdnsAn = true; }
   }
   if (!jetzt && vorher) { Serial.println("WLAN: Verbindung verloren"); offlineSeit = millis(); }
   vorher = jetzt;
   if (!jetzt && !einrichtung && millis() - offlineSeit > 2 * 60 * 1000UL) starteEinrichtung();
   if (einrichtung) dns.processNextRequest();
   web.handleClient();
+  if (jetzt) pflegeUdp();
   if (neustartUm && (int32_t)(millis() - neustartUm) >= 0) ESP.restart();
 }

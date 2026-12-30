@@ -1,0 +1,217 @@
+{
+  "title": "LeskaLight DMX",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect LeskaLight",
+        "description": "The device must be on the same network. If the name does not work, use its IP address.",
+        "data": {
+          "host": "Address"
+        }
+      },
+      "confirm": {
+        "title": "LeskaLight found",
+        "description": "Add LeskaLight at {host}?"
+      }
+    },
+    "error": {
+      "cannot_connect": "No LeskaLight version 0.4 or later answers at this address"
+    },
+    "abort": {
+      "already_configured": "Already set up",
+      "cannot_connect": "Cannot connect"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Music Assistant",
+        "description": "Only needed if Music Assistant is not found automatically.",
+        "data": {
+          "sendspin_host": "Address of Music Assistant"
+        }
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "show": {
+        "name": "Show"
+      }
+    },
+    "select": {
+      "energy": {
+        "name": "Energy",
+        "state": {
+          "calm": "Calm",
+          "auto": "Automatic",
+          "full": "Full"
+        }
+      },
+      "change": {
+        "name": "Change look",
+        "state": {
+          "often": "Often",
+          "normal": "Normal",
+          "rarely": "Rarely",
+          "hold": "Hold"
+        }
+      },
+      "source": {
+        "name": "Beat source",
+        "state": {
+          "auto": "Automatic",
+          "ma": "Music Assistant",
+          "mic": "Microphone",
+          "tempo": "Tapped tempo"
+        }
+      },
+      "look": {
+        "name": "Look"
+      },
+      "palette": {
+        "name": "Colors"
+      },
+      "show_file": {
+        "name": "Saved show"
+      },
+      "follow": {
+        "name": "Follow music from"
+      }
+    },
+    "switch": {
+      "blackout": {
+        "name": "Blackout"
+      },
+      "strobe": {
+        "name": "Allow strobe"
+      },
+      "fog": {
+        "name": "Fog on drop"
+      },
+      "lyrics": {
+        "name": "React to lyrics"
+      }
+    },
+    "button": {
+      "next_look": {
+        "name": "Next look"
+      },
+      "flash": {
+        "name": "Flash"
+      },
+      "strobe_bump": {
+        "name": "Strobe"
+      },
+      "tap": {
+        "name": "Tap tempo"
+      },
+      "remember_track": {
+        "name": "Remember style for track"
+      },
+      "forget_track": {
+        "name": "Forget style for track"
+      },
+      "smoke": {
+        "name": "Fog"
+      }
+    },
+    "number": {
+      "lead": {
+        "name": "Light lead time"
+      }
+    },
+    "sensor": {
+      "bpm": {
+        "name": "Tempo"
+      },
+      "part": {
+        "name": "Music part",
+        "state": {
+          "silence": "Silence",
+          "calm": "Calm",
+          "groove": "Groove",
+          "build": "Build-up",
+          "drop": "Drop"
+        }
+      },
+      "beat_source": {
+        "name": "Beat comes from",
+        "state": {
+          "ma": "Music Assistant",
+          "ma_mic": "Microphone, energy from Music Assistant",
+          "ma_tempo": "Tempo, energy from Music Assistant",
+          "mic": "Microphone",
+          "tempo": "Tapped tempo"
+        }
+      },
+      "ma_status": {
+        "name": "Music Assistant",
+        "state": {
+          "kein_music_assistant": "Not set up",
+          "getrennt": "Disconnected",
+          "wartet_auf_freigabe": "Please allow in Music Assistant",
+          "nicht_gruppiert": "Connected, but not grouped with the player",
+          "verbunden": "Connected"
+        }
+      },
+      "track": {
+        "name": "Track"
+      }
+    }
+  },
+  "services": {
+    "play_scene": {
+      "name": "Play scene",
+      "description": "Shows a look briefly, then the show continues.",
+      "fields": {
+        "look": {
+          "name": "Look",
+          "description": "Name of the look"
+        },
+        "beats": {
+          "name": "Beats",
+          "description": "How long"
+        }
+      }
+    },
+    "create_show": {
+      "name": "Create show with AI",
+      "description": "An AI in Home Assistant designs a show. This can take a few minutes.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name of the show"
+        },
+        "description": {
+          "name": "Description",
+          "description": "How should it feel?"
+        },
+        "ai_task": {
+          "name": "AI",
+          "description": "AI task entity, for example your Ollama. Empty: the preferred one."
+        }
+      }
+    },
+    "save_show": {
+      "name": "Save show",
+      "description": "Saves a show in the show format and starts it.",
+      "fields": {
+        "show": {
+          "name": "Show",
+          "description": "Content"
+        }
+      }
+    },
+    "delete_show": {
+      "name": "Delete show",
+      "description": "Deletes a custom show.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name of the show"
+        }
+      }
+    }
+  }
+}

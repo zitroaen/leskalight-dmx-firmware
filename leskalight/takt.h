@@ -80,8 +80,9 @@ class Takt {
     bassLang = fmaxf(bassLang * expf(-d / 25), eb); lautLang = fmaxf(lautLang * expf(-d / 25), ges);
     bassKurz += (eb - bassKurz) * d / 0.35f; lautKurz += (ges - lautKurz) * d / 0.35f;
     float dichteJetzt = neu; dichte += (dichteJetzt - dichte) * d / 1.5f; dichteLang = fmaxf(dichteLang * expf(-d / 30), dichte);
-    bass = klemme(1.6f * bassKurz / fmaxf(bassLang, LEISE), 0, 1);
-    pegel = klemme(1.6f * lautKurz / fmaxf(lautLang, LEISE), 0, 1);
+    bassRef = fmaxf(bassRef * expf(-d / 25), bassKurz); lautRef = fmaxf(lautRef * expf(-d / 25), lautKurz);
+    bass = klemme(1.25f * bassKurz / fmaxf(bassRef, LEISE), 0, 1);
+    pegel = klemme(1.25f * lautKurz / fmaxf(lautRef, LEISE), 0, 1);
     float e = 0.4f * bass + 0.25f * pegel + 0.35f * klemme(dichte / fmaxf(dichteLang, 0.02f), 0, 1);
     energie += (e - energie) * d / 1.2f;
     stille = ges < LEISE ? stille + d : fmaxf(0, stille - 4 * d);
@@ -95,7 +96,7 @@ class Takt {
   int tipps = 0, kopf = 0, voll = 0;
   uint32_t zaehler = 0, bloecke = 20;
   float gl = 0, l1 = 0, l2 = 0, h1 = 0, kurve[N] = {}, wucht[N] = {}, glatt[N], altB[2] = {}, altM[2] = {}, acf[4 * 80 + 8];
-  float bassLang = 0, bassKurz = 0, lautLang = 0, lautKurz = 0, dichte = 0, dichteLang = 0, stille = 9;
+  float bassRef = 0, lautRef = 0, bassLang = 0, bassKurz = 0, lautLang = 0, lautKurz = 0, dichte = 0, dichteLang = 0, stille = 9;
   int anderesTempo = 0;
   float kandidat = 0, andereLage = 0;
   double teilSeit = 0, bassWegSeit = -1, bassDaSeit = -1;

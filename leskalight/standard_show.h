@@ -63,5 +63,19 @@ const char STANDARD_SHOW[] = R"JSON({"format":1,"name":"Party",
 "Fächer weit":[{"group":"mover","position":"fan","open":1,"movement":{"effect":"wave","size":0.7,"rate":4,"spread":1,"wings":2},"dimmer":{"effect":"pulse","size":0.6,"rate":1},"color":{"effect":"split","use":["primary","white","accent"]}},
  {"group":"all","dimmer":{"effect":"pulse","size":0.7,"rate":0.5},"color":{"use":["accent"]},"rotation":0.9}],
 "Funkenregen":[{"group":"mover","position":"scatter","movement":{"effect":"ballyhoo","size":0.8,"rate":4},"dimmer":{"effect":"sparkle","size":0.85},"color":{"effect":"alternate","use":["white","accent","primary"]}},
- {"group":"all","dimmer":{"effect":"pulse","size":0.6,"rate":1},"color":{"use":["primary"]},"rotation":1,"uv":1}]
+ {"group":"all","dimmer":{"effect":"pulse","size":0.6,"rate":1},"color":{"use":["primary"]},"rotation":1,"uv":1}],
+"Feuer":[{"group":"mover","position":"fan","open":0.7,"movement":{"effect":"wave","size":0.3,"rate":4,"spread":1},"dimmer":{"intensity":1},"color":{"effect":"flicker"}},
+ {"group":"all","dimmer":{"intensity":1},"color":{"effect":"flicker"},"rotation":0.5}],
+"Gewitter":[{"group":"mover","position":"scatter","dimmer":{"effect":"sparkle","size":1},"color":{"use":["white"]}},
+ {"group":"all","dimmer":{"effect":"sparkle","size":0.9},"color":{"effect":"alternate","use":["white"]},"rotation":0.2,"uv":0.6}],
+"Himmel":[{"group":"mover","position":"up","movement":{"effect":"wave","size":0.25,"rate":8,"spread":1},"dimmer":{"intensity":1},"color":{"use":["white"]}},
+ {"group":"all","dimmer":{"intensity":0.8},"color":{"use":["primary"]},"rotation":0.1}],
+"Hände hoch":[{"group":"mover","position":"floor","open":1,"movement":{"effect":"fly_out","size":1,"rate":4},"dimmer":{"intensity":1},"color":{"effect":"alternate","use":["white","primary"]}},
+ {"group":"all","dimmer":{"effect":"pulse","size":0.7,"rate":1},"color":{"use":["accent"]},"rotation":0.7}]
+},
+"bumps":{
+"fire":{"words":["fire","burn","burning","flame","flames","feuer","brennt","brennen","heiß"],"cue":"Feuer","beats":8},
+"thunder":{"words":["thunder","lightning","storm","donner","blitz","gewitter","sturm"],"cue":"Gewitter","beats":4},
+"sky":{"words":["sky","heaven","angel","stars","himmel","sterne","engel"],"cue":"Himmel","beats":8},
+"jump":{"words":["jump","hands up","put your hands","springt","hände hoch"],"cue":"Hände hoch","beats":8}
 }})JSON";

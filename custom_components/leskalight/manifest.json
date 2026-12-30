@@ -1,0 +1,15 @@
+{
+  "domain": "leskalight",
+  "name": "LeskaLight DMX",
+  "after_dependencies": ["music_assistant", "ai_task"],
+  "codeowners": ["@zitroaen"],
+  "config_flow": true,
+  "documentation": "https://github.com/zitroaen/leskalight-dmx-firmware",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/zitroaen/leskalight-dmx-firmware/issues",
+  "loggers": ["aiosendspin"],
+  "requirements": ["aiosendspin==10.2.0"],
+  "version": "0.4.0",
+  "zeroconf": ["_leskalight._tcp.local."]
+}

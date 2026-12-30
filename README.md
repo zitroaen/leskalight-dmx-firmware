@@ -12,7 +12,20 @@ Im Browser am Handy oder PC: `http://leskalight.local`
 | **Von Hand** | Lampen auswählen und Farbe, Helligkeit und Position direkt setzen |
 | **Setup** | Lampen anlegen und Adressen vergeben (Patch), Lampenmodelle beschreiben (Fixture Types), Gerätestatus |
 
-Nach dem Einschalten startet die Automatik von selbst. Sie wählt Looks passend zum Musikteil, stellt Größe, Tempo und Farben selbst ein und wechselt auf dem Taktanfang, beim Drop sofort. Steckt ein MAX9814-Mikrofon auf der Platine, gibt die Musik den Takt vor. Ohne Mikrofon gilt das getippte Tempo.
+Nach dem Einschalten startet die Automatik von selbst. Sie wählt Looks passend zum Musikteil, stellt Größe, Tempo und Farben selbst ein und wechselt auf dem Taktanfang, beim Drop sofort. Den Takt nimmt sie von der besten Quelle, die gerade da ist: Music Assistant, Mikrofon (MAX9814), getipptes Tempo.
+
+## Home Assistant und Music Assistant
+
+Die Integration in `custom_components/leskalight` bringt alles nach Home Assistant und holt den Takt aus Music Assistant.
+
+1. HACS → Benutzerdefinierte Repositories → `https://github.com/zitroaen/leskalight-dmx-firmware`, Typ „Integration“, herunterladen und Home Assistant neu starten. Ohne HACS: `leskalight-homeassistant.zip` nach `config/custom_components/leskalight` entpacken
+2. Einstellungen → Geräte & Dienste → LeskaLight hinzufügen
+3. In Music Assistant bei den Playern „LeskaLight“ öffnen und erlauben. Kein Pairing nötig
+4. In Music Assistant unter den Audio-Analysen „Smart Fades“ einschalten, daher kommen die Schläge
+
+Spielt ein Player, verbindet sich LeskaLight von selbst mit ihm („Musik von: Automatisch“). Sonos braucht dafür in Music Assistant zusätzlich AirPlay. Klappt das Verbinden nicht, kommen Titel und Farben trotzdem, der Takt dann vom Mikrofon.
+
+Voraussetzung: Home Assistant ab 2026.10, Music Assistant ab 2.10.7. Aktionen: `leskalight.play_scene`, `create_show` (KI entwirft eine Show, zum Beispiel mit Ollama), `save_show`, `delete_show`.
 
 ## Update installieren
 
@@ -42,9 +55,12 @@ Einmalig über USB: `leskalight-lolin32-komplett.bin` aus dem neuesten Release a
 |---|---|
 | `rig.h`, `standard_rig.h` | Fixture Types, Fixtures und Patch, Umrechnung in DMX-Werte |
 | `takt.h`, `mikro.h` | Tempo, Schlag und Musikteil aus dem Mikrofon |
+| `fahrplan.h` | Schläge und Musikteile von Music Assistant |
 | `show.h`, `standard_show.h` | Show-Format und Automatik |
 | `dmx.h` | Mischstufe und DMX-Ausgabe |
+| `ausgang.h` | UDP: Uhrenabgleich, Fahrplan, WLED-Streifen (DDP) |
 | `api.h`, `netz.h`, `seite.h` | Speichern, WLAN, Weboberfläche |
+| `custom_components/leskalight/` | Integration für Home Assistant, Tests in `tests/` (`pytest`) |
 | `ArduinoJson.h` | fremde Bibliothek, MIT-Lizenz |
 
 Die Rechenteile laufen auch am PC: `g++ -o t test/show_test.cpp && ./t`. Befehle gibt es im seriellen Monitor (115200 Baud) mit `?`.

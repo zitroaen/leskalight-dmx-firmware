@@ -8,7 +8,7 @@ enum Position : uint8_t { P_UP, P_FAN, P_CROSS, P_CONVERGE, P_FLOOR, P_CEILING, 
 enum Bewegung : uint8_t { B_NONE, B_CIRCLE, B_FIGURE8, B_PAN_SWEEP, B_TILT_SWEEP, B_WAVE, B_CANCAN, B_FLY_OUT, B_BALLYHOO, BEWEGUNGEN };
 enum Dimmart : uint8_t { D_STATIC, D_PULSE, D_CHASE, D_BUILD, D_SPARKLE, D_STROBE, D_BLINDER, D_BLACKOUT, D_BREATHE, DIMMARTEN };
 enum Farbart : uint8_t { C_SOLID, C_SPLIT, C_ALTERNATE, C_CHASE, C_RAINBOW, C_FLICKER, FARBARTEN };
-enum Rolle : uint8_t { R_ALL, R_MOVER, R_WASH, R_STROBE, R_EFFECT, R_PIXEL, ROLLEN };
+enum Rolle : uint8_t { R_ALL, R_MOVER, R_WASH, R_STROBE, R_EFFECT, R_PIXEL, R_FOG, ROLLEN };
 const char *const POSITION_NAME[] = {"up", "fan", "cross", "converge", "floor", "ceiling", "wall", "scatter"};
 const char *const BEWEGUNG_NAME[] = {"none", "circle", "figure8", "pan_sweep", "tilt_sweep", "wave", "cancan", "fly_out", "ballyhoo"};
 const char *const DIMMER_NAME[] = {"static", "pulse", "chase", "build", "sparkle", "strobe", "blinder", "blackout", "breathe"};
@@ -17,7 +17,9 @@ const char *const FARBROLLE[] = {"primary", "accent", "background", "white"};
 const char *const QUELLE_NAME[] = {"", "energy", "bass", "loudness"};
 
 // Ein Regler ist fest (0.5), eine Auswahl fuer die Automatik ([4, 8]) oder haengt an der Musik ({"from":"energy","min":..,"max":..})
-struct Regler { uint8_t quelle = 0, n = 1; float w[4] = {0, 0, 0, 0}; };
+// Gespeichert in Hundertsteln, damit eine Show wenig Platz braucht.
+struct Hundertstel { int16_t v = 0; Hundertstel &operator=(float x) { v = (int16_t)(x < -300 ? -30000 : lroundf((x > 300 ? 300 : x) * 100)); return *this; } operator float() const { return v / 100.0f; } };
+struct Regler { uint8_t quelle = 0, n = 1; Hundertstel w[4]; };
 
 struct Recipe {
   Rolle rolle = R_ALL;
@@ -30,11 +32,14 @@ struct Recipe {
 const int MAX_RECIPES = 3, MAX_CUES = 40, MAX_PALETTEN = 16, MAX_AUSWAHL = 16;
 struct Cue { char name[32]; uint8_t n; Recipe r[MAX_RECIPES]; };
 struct Farbe { float r, g, b; };
+const int MAX_WOERTER = 40;
+struct Einwurf { char wort[14]; uint8_t cue, schlaege; };   // Wort im Songtext -> kurze Szene
 struct Palette { char name[24]; Farbe f[4]; };
 struct ShowDaten {
   int cues = 0, paletten = 0;
   Cue cue[MAX_CUES]; Palette palette[MAX_PALETTEN];
   uint8_t teil[TEILE][MAX_AUSWAHL], teilN[TEILE] = {};
+  char name[32] = ""; int woerter = 0; Einwurf wort[MAX_WOERTER];
 };
 
 // ---------- Datei lesen ----------
@@ -72,6 +77,17 @@ class ShowLeser {
         s.teil[t][s.teilN[t]++] = i;
       }
     }
+    kopiere(s.name, sizeof s.name, d["name"] | "Ohne Namen");
+    for (JsonPairConst b : d["bumps"].as<JsonObjectConst>()) {
+      int i = 0; while (i < s.cues && strcmp(s.cue[i].name, b.value()["cue"] | "")) i++;
+      if (i == s.cues) return sag("Diesen Cue gibt es nicht: ", b.value()["cue"] | "");
+      int schlaege = b.value()["beats"] | 8;
+      if (schlaege < 1 || schlaege > 64) return sag("1 bis 64 Schlaege in ", b.key().c_str());
+      for (JsonVariantConst w : b.value()["words"].as<JsonArrayConst>()) if (s.woerter < MAX_WOERTER) {
+        kopiere(s.wort[s.woerter].wort, sizeof s.wort[0].wort, w | "");
+        s.wort[s.woerter].cue = i; s.wort[s.woerter++].schlaege = schlaege;
+      }
+    }
     return true;
   }
  private:
@@ -90,7 +106,7 @@ class ShowLeser {
   bool regler(JsonVariantConst v, Regler &z, float sonst, float a, float b) {
     z.w[0] = sonst;
     if (v.isNull()) return true;
-    if (v.is<float>()) z.w[0] = v;
+    if (v.is<float>()) z.w[0] = v.as<float>();
     else if (v.is<JsonArrayConst>() && v.size() >= 1 && v.size() <= 4) { z.n = v.size(); for (int i = 0; i < z.n; i++) z.w[i] = v[i] | -999.0f; }
     else if (v.is<JsonObjectConst>()) {
       if (!wort(v["from"], QUELLE_NAME, 4, z.quelle, "Unbekannte Quelle in ") || !z.quelle) { problem = "Unbekannte Quelle in "; return false; }
@@ -133,9 +149,17 @@ class Automatik {
   Teil teil = T_RUHIG;               // wonach gerade gewaehlt wird
   double schlag = 0;
 
-  void starte(const ShowDaten *daten, uint32_t saat) { d = daten; zufall = saat | 1; cue = alt = -1; palette = alteFarbe = 0; }
+  void starte(const ShowDaten *daten, uint32_t saat) { d = daten; zufall = saat | 1; cue = alt = -1; palette = alteFarbe = albumDa ? ALBUM : 0; festerCue = -1; einwurfBis = -1; einwurfLang = 0; }
   void waehleCue(int c) { if (d && c >= 0 && c < d->cues) { festerCue = c; } }
   void naechster() { weiter = true; }
+  // Kurze Szene ueber allem, zum Beispiel Feuer bei "Fire". Danach geht es normal weiter.
+  void wirfEin(int c, int schlaege) { if (d && c >= 0 && c < d->cues) { if (einwurfBis < 0) vorEinwurf = cue; festerCue = c; einwurfLang = schlaege; } }
+  // Farben des laufenden Albums. Mit an = false gelten wieder die Paletten der Show.
+  void setzeAlbum(bool an, const Farbe *f) { albumDa = an; if (an) { for (int i = 0; i < 3; i++) album.f[i] = f[i]; album.f[3] = {1, 1, 1}; } if (wahl.palette < 0) { if (an) palette = ALBUM; else if (palette == ALBUM) palette = 0; } }
+  const Palette &farben(int p) const { return p == ALBUM ? album : d->palette[p < d->paletten ? p : 0]; }
+  const char *farbName() const { return palette == ALBUM ? "Album-Cover" : d ? d->palette[palette < d->paletten ? palette : 0].name : ""; }
+  static const int ALBUM = 100;
+  bool albumDa = false;
 
   // Einmal je Bild. s: fortlaufender Schlag, bpm: Tempo, q: Musikteil, energie/bass/pegel 0 bis 1
   void schritt(double s, float bpm, Teil q, bool dropJetzt, float energie, float bass, float pegel) {
@@ -145,9 +169,15 @@ class Automatik {
     if (wahl.energie == E_RUHIG) { energie *= 0.45f; if (q > T_GROOVE) q = T_GROOVE; if (q == T_GROOVE && energie < 0.35f) q = T_RUHIG; }
     if (wahl.energie == E_VOLL) { energie = fminf(1, energie * 0.6f + 0.5f); if (q == T_RUHIG || q == T_STILLE) q = T_GROOVE; }
     quelle[1] = energie; quelle[2] = bass; quelle[3] = pegel;
-    if (festerCue >= 0) { nimmCue(festerCue, 1); festerCue = -1; teil = q; return; }
+    if (festerCue >= 0) { nimmCue(festerCue, einwurfLang ? 0.5f : 1); festerCue = -1; teil = q; einwurfBis = einwurfLang ? s + einwurfLang : -1; einwurfLang = 0; return; }
     bool aufSchlag = floor(s) != floor(vorher), aufTakt = aufSchlag && ((long long)floor(s)) % 4 == 0;
     if (cue < 0) { teil = q; waehle(false); return; }
+    if (einwurfBis >= 0) {
+      if (s < einwurfBis && einwurfBis - s < 80 && !weiter && !(dropJetzt && q == T_DROP)) return;
+      einwurfBis = -1; teil = q;
+      if (wahl.wechsel == 0 && vorEinwurf >= 0) nimmCue(vorEinwurf, 1); else waehle(false);
+      return;
+    }
     if (weiter && aufSchlag) { weiter = false; waehle(false); return; }
     if (wahl.wechsel == 0) return;                                        // Cue halten
     if (dropJetzt && q == T_DROP) { teil = q; waehle(true); return; }
@@ -179,6 +209,7 @@ class Automatik {
   uint32_t zufall = 1, cueSaat = 1, altSaat = 1;
   int alt = -1, alteFarbe = 0, festerCue = -1, zuletzt[4] = {-1, -1, -1, -1}, seitFarbe = 0;
   bool weiter = false;
+  Palette album = {}; int vorEinwurf = -1, einwurfLang = 0; double einwurfBis = -1;
   double seitCue = 0, seitWechsel = 0; float ueber = 1, sekJeSchlag = 0.5f, quelle[4] = {0, 0.5f, 0.5f, 0.5f};
 
   uint32_t wuerfle() { zufall ^= zufall << 13; zufall ^= zufall >> 17; zufall ^= zufall << 5; return zufall; }
@@ -200,6 +231,7 @@ class Automatik {
     for (int k = 3; k > 0; k--) zuletzt[k] = zuletzt[k - 1];
     zuletzt[0] = c;
     if (wahl.palette >= 0 && wahl.palette < d->paletten) palette = wahl.palette;
+    else if (albumDa) palette = ALBUM;
     else if (alt < 0 || ++seitFarbe >= 3 || dauer == 0) { seitFarbe = 0; int p = wuerfle() % d->paletten; palette = p == palette ? (p + 1) % d->paletten : p; }
   }
 
@@ -220,6 +252,7 @@ class Automatik {
   Zustand rechne(const Cue &c, uint32_t saat, int pal, const Fixture &f, int i, int n) const {
     const Recipe *r = nullptr;
     for (int k = 0; k < c.n; k++) if (c.r[k].rolle == f.rolle) r = &c.r[k];
+    if (f.rolle == R_PIXEL && !r) r = &c.r[0];            // Streifen zeigen Wellen und Lauflichter der ersten Zeile
     for (int k = 0; !r && k < c.n; k++) if (c.r[k].rolle == R_ALL) r = &c.r[k];
     if (!r) r = &c.r[0];                                 // keine eigene Zeile: Farbe und Helligkeit der ersten uebernehmen
     Zustand z; bool sp;
@@ -268,7 +301,8 @@ class Automatik {
       case D_CHASE: { float ab = dp < 0.5f ? dp : 1 - dp; st *= 1 - dg + dg * grenze(1.25f - 3.2f * ab, 0, 1); break; }
       case D_BUILD: st *= 1 - dg + dg * dp * dp; break;
       case D_BREATHE: st *= 1 - dg + dg * (0.5f - 0.5f * cosf(TAU * dp)); break;
-      case D_SPARKLE: { uint32_t k = (uint32_t)(long long)floor(schlag * 2); st *= streu(saat + k, 500 + i) < 0.4f ? expf(-2.2f * bruch(schlag * 2)) : 1 - dg; break; }
+      case D_SPARKLE: { double je = 2; while (je / sekJeSchlag > 4) je /= 2;
+        uint32_t k = (uint32_t)(long long)floor(schlag * je); st *= streu(saat + k, 500 + i) < 0.4f ? expf(-2.2f * bruch(schlag * je)) : 1 - dg; break; }
       case D_STROBE: { double hz = 1 / sekJeSchlag, je = 1; while (hz * je * 2 <= 4) je *= 2; while (hz * je > 4) je /= 2;   // hoechstens vier Blitze je Sekunde
         st *= !wahl.strobe ? 0.75f : bruch(schlag * je) < 0.35f ? 1 : 0; break; }
       case D_BLACKOUT: st = 0; break;
@@ -277,7 +311,7 @@ class Automatik {
     z.dim = st;
 
     // Farbe
-    const Farbe *fb = d->palette[pal].f; int nr = 0;
+    const Farbe *fb = farben(pal).f; int nr = 0;
     double fs = schlag / fmaxf(0.25f, wert(r->fTempo, saat, 12));
     if (r->farbe == C_SPLIT) nr = i * r->nFarben / (n > 0 ? n : 1);
     if (r->farbe == C_ALTERNATE) nr = i % r->nFarben;

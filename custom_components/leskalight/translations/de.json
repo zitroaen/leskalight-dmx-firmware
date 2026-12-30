@@ -1,0 +1,217 @@
+{
+  "title": "LeskaLight DMX",
+  "config": {
+    "step": {
+      "user": {
+        "title": "LeskaLight verbinden",
+        "description": "Das Gerät muss im selben Netz sein. Klappt der Name nicht, nimm die IP-Adresse.",
+        "data": {
+          "host": "Adresse"
+        }
+      },
+      "confirm": {
+        "title": "LeskaLight gefunden",
+        "description": "LeskaLight unter {host} hinzufügen?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Unter dieser Adresse antwortet kein LeskaLight ab Version 0.4"
+    },
+    "abort": {
+      "already_configured": "Schon eingerichtet",
+      "cannot_connect": "Keine Verbindung"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Music Assistant",
+        "description": "Nur nötig, wenn Music Assistant nicht von selbst gefunden wird.",
+        "data": {
+          "sendspin_host": "Adresse von Music Assistant"
+        }
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "show": {
+        "name": "Show"
+      }
+    },
+    "select": {
+      "energy": {
+        "name": "Energie",
+        "state": {
+          "calm": "Ruhig",
+          "auto": "Automatisch",
+          "full": "Voll"
+        }
+      },
+      "change": {
+        "name": "Look wechseln",
+        "state": {
+          "often": "Oft",
+          "normal": "Normal",
+          "rarely": "Selten",
+          "hold": "Halten"
+        }
+      },
+      "source": {
+        "name": "Taktquelle",
+        "state": {
+          "auto": "Automatisch",
+          "ma": "Music Assistant",
+          "mic": "Mikrofon",
+          "tempo": "Getipptes Tempo"
+        }
+      },
+      "look": {
+        "name": "Look"
+      },
+      "palette": {
+        "name": "Farben"
+      },
+      "show_file": {
+        "name": "Gespeicherte Show"
+      },
+      "follow": {
+        "name": "Musik von"
+      }
+    },
+    "switch": {
+      "blackout": {
+        "name": "Blackout"
+      },
+      "strobe": {
+        "name": "Strobe erlauben"
+      },
+      "fog": {
+        "name": "Nebel beim Drop"
+      },
+      "lyrics": {
+        "name": "Songtexte auswerten"
+      }
+    },
+    "button": {
+      "next_look": {
+        "name": "Nächster Look"
+      },
+      "flash": {
+        "name": "Blitz"
+      },
+      "strobe_bump": {
+        "name": "Strobe"
+      },
+      "tap": {
+        "name": "Im Takt tippen"
+      },
+      "remember_track": {
+        "name": "Stil für Titel merken"
+      },
+      "forget_track": {
+        "name": "Stil für Titel vergessen"
+      },
+      "smoke": {
+        "name": "Nebel"
+      }
+    },
+    "number": {
+      "lead": {
+        "name": "Licht früher"
+      }
+    },
+    "sensor": {
+      "bpm": {
+        "name": "Tempo"
+      },
+      "part": {
+        "name": "Musikteil",
+        "state": {
+          "silence": "Pause",
+          "calm": "Ruhig",
+          "groove": "Groove",
+          "build": "Aufbau",
+          "drop": "Drop"
+        }
+      },
+      "beat_source": {
+        "name": "Takt kommt von",
+        "state": {
+          "ma": "Music Assistant",
+          "ma_mic": "Mikrofon, Energie von Music Assistant",
+          "ma_tempo": "Tempo, Energie von Music Assistant",
+          "mic": "Mikrofon",
+          "tempo": "Getipptes Tempo"
+        }
+      },
+      "ma_status": {
+        "name": "Music Assistant",
+        "state": {
+          "kein_music_assistant": "Nicht eingerichtet",
+          "getrennt": "Getrennt",
+          "wartet_auf_freigabe": "Bitte in Music Assistant erlauben",
+          "nicht_gruppiert": "Verbunden, aber nicht mit dem Player gruppiert",
+          "verbunden": "Verbunden"
+        }
+      },
+      "track": {
+        "name": "Titel"
+      }
+    }
+  },
+  "services": {
+    "play_scene": {
+      "name": "Szene einwerfen",
+      "description": "Zeigt kurz einen Look, danach geht die Show weiter.",
+      "fields": {
+        "look": {
+          "name": "Look",
+          "description": "Name des Looks"
+        },
+        "beats": {
+          "name": "Schläge",
+          "description": "Wie lange"
+        }
+      }
+    },
+    "create_show": {
+      "name": "Show von KI erstellen",
+      "description": "Eine KI in Home Assistant entwirft eine Show. Das dauert je nach Modell einige Minuten.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name der Show"
+        },
+        "description": {
+          "name": "Beschreibung",
+          "description": "Wie soll sie wirken?"
+        },
+        "ai_task": {
+          "name": "KI",
+          "description": "AI-Task-Entität, zum Beispiel dein Ollama. Leer: die bevorzugte."
+        }
+      }
+    },
+    "save_show": {
+      "name": "Show speichern",
+      "description": "Speichert eine Show im Show-Format und startet sie.",
+      "fields": {
+        "show": {
+          "name": "Show",
+          "description": "Inhalt"
+        }
+      }
+    },
+    "delete_show": {
+      "name": "Show löschen",
+      "description": "Löscht eine eigene Show.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name der Show"
+        }
+      }
+    }
+  }
+}

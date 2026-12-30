@@ -1,0 +1,15 @@
+play_scene:
+  fields:
+    look: {required: true, example: "Feuer", selector: {text: {}}}
+    beats: {default: 8, selector: {number: {min: 1, max: 64}}}
+create_show:
+  fields:
+    name: {required: true, example: "Silvester", selector: {text: {}}}
+    description: {required: true, example: "Edel, Gold und Weiß, ab dem Drop richtig wild", selector: {text: {multiline: true}}}
+    ai_task: {selector: {entity: {filter: {domain: ai_task}}}}
+save_show:
+  fields:
+    show: {required: true, selector: {object: {}}}
+delete_show:
+  fields:
+    name: {required: true, selector: {text: {}}}

@@ -6,7 +6,7 @@
 #include "standard_rig.h"
 #include "standard_show.h"
 
-const char *const RIG_DATEI = "/rig.json", *const RIG_NEU = "/rig.neu", *const WAHL_DATEI = "/wahl.json";
+const char *const RIG_DATEI = "/rig.json", *const RIG_NEU = "/rig.neu", *const WAHL_DATEI = "/wahl.json", *const SHOWS = "/shows";
 bool speicherDa = false;
 uint32_t wahlSpeichernUm = 0;     // Einstellungen erst sichern, wenn drei Sekunden nichts mehr geaendert wurde
 
@@ -61,27 +61,28 @@ void starteRig() {
 }
 
 // ---------- Einstellungen ----------
-const char *const QUELLE_WAHL[] = {"auto", "mic", "tempo"}, *const ENERGIE_WAHL[] = {"calm", "auto", "full"};
+const char *const QUELLE_WAHL[] = {"auto", "ma", "mic", "tempo"}, *const ENERGIE_WAHL[] = {"calm", "auto", "full"};
 int suche(const char *t, const char *const *l, int n) { for (int i = 0; i < n; i++) if (!strcmp(t, l[i])) return i; return -1; }
 
 // Nur mit gesperrtem Schloss aufrufen
 void nimmWahl(JsonObjectConst d) {
   ShowWahl &w = automatik.wahl; int i;
   if ((i = suche(d["energy"] | "", ENERGIE_WAHL, 3)) >= 0) w.energie = i;
-  if ((i = suche(d["source"] | "", QUELLE_WAHL, 3)) >= 0) quelle = (Quelle)i;
+  if ((i = suche(d["source"] | "", QUELLE_WAHL, 4)) >= 0) quelle = (Quelle)i;
   if (d["palette"].is<const char *>()) {
-    w.palette = -1;
+    w.palette = -1; if (automatik.albumDa) automatik.palette = Automatik::ALBUM;
     for (int p = 0; p < showDaten->paletten; p++) if (!strcmp(showDaten->palette[p].name, d["palette"])) { w.palette = p; automatik.palette = p; }
   }
   if (d["change"].is<int>()) w.wechsel = constrain(d["change"].as<int>(), 0, 256);
   if (d["strobe"].is<bool>()) w.strobe = d["strobe"];
+  if (d["fog"].is<bool>()) nebelAuto = d["fog"];
   if (d["lead"].is<int>()) vorlauf = constrain(d["lead"].as<int>(), -300, 300);
   if (d["master"].is<float>()) master = grenze(d["master"], 0, 1);
 }
 void wahlNach(JsonObject o) {
   const ShowWahl &w = automatik.wahl;
   o["energy"] = ENERGIE_WAHL[w.energie]; o["source"] = QUELLE_WAHL[quelle]; o["change"] = w.wechsel; o["strobe"] = w.strobe;
-  o["palette"] = w.palette < 0 ? "" : showDaten->palette[w.palette].name; o["lead"] = vorlauf; o["master"] = master;
+  o["palette"] = w.palette < 0 ? "" : showDaten->palette[w.palette].name; o["lead"] = vorlauf; o["fog"] = nebelAuto; o["show"] = (const char *)showDaten->name; o["master"] = master;
 }
 void sichereWahl() {
   if (!wahlSpeichernUm || (int32_t)(millis() - wahlSpeichernUm) < 0) return;
@@ -93,16 +94,68 @@ void sichereWahl() {
   if (f) { serializeJson(d, f); f.close(); LittleFS.rename("/wahl.neu", WAHL_DATEI); }
 }
 
+// ---------- Shows ----------
+// Neue Show pruefen und darauf umschalten
+String ladeShow(const String &text) {
+  ShowDaten *neu = new (std::nothrow) ShowDaten();
+  if (!neu) return "Zu wenig Speicher";
+  char fehler[160] = "Die Show ist nicht lesbar";
+  bool gut;
+  { JsonDocument d; gut = !deserializeJson(d, text) && ShowLeser(fehler, sizeof fehler).lies(d, *neu); }
+  if (!gut) { delete neu; return fehler; }
+  ShowDaten *alt;
+  { Sperre s; alt = showDaten; showDaten = neu; automatik.wahl.palette = -1; automatik.starte(neu, esp_random()); }
+  delete alt;
+  return "";
+}
+String showName(const String &text) {
+  JsonDocument nur, d; nur["name"] = true;
+  return deserializeJson(d, text, DeserializationOption::Filter(nur)) ? String() : String(d["name"] | "");
+}
+// Datei zu einem Namen, sonst ein freier Platz (neu = true) oder leer
+String showDatei(const String &name, bool neu) {
+  String frei;
+  for (int i = 0; i < 5; i++) {
+    String p = String(SHOWS) + "/" + i + ".json"; File f = LittleFS.exists(p) ? LittleFS.open(p) : File();
+    if (!f) { if (!frei.length()) frei = p; continue; }
+    if (showName(f.readString()) == name) return p;
+  }
+  return neu ? frei : String();
+}
+String waehleShow(const String &name) {
+  if (name == "Party") return ladeShow(STANDARD_SHOW);
+  String p = speicherDa ? showDatei(name, false) : String();
+  if (!p.length()) return "Diese Show gibt es nicht";
+  File f = LittleFS.open(p); return ladeShow(f.readString());
+}
+String speichereShow(const String &text) {
+  if (!speicherDa || text.length() > 20000) return "Die Show ist zu gross";
+  String name = showName(text);
+  if (!name.length() || name.length() > 31 || name == "Party") return "Die Show braucht einen eigenen Namen, hoechstens 31 Zeichen";
+  String p = showDatei(name, true);
+  if (!p.length()) return "Hoechstens fuenf eigene Shows, loesche erst eine";
+  String m = ladeShow(text);
+  if (m.length()) return m;
+  LittleFS.mkdir(SHOWS);
+  File f = LittleFS.open("/show.neu", "w"); bool gut = f && f.print(text) == text.length(); f.close();
+  wahlSpeichernUm = millis() + 3000;
+  return gut && LittleFS.rename("/show.neu", p) ? "" : "Speichern hat nicht geklappt";
+}
+String loescheShow(const String &text) {
+  String name = showName(text), p = showDatei(name, false);
+  if (!p.length()) return "Diese Show gibt es nicht";
+  if (name == showDaten->name) ladeShow(STANDARD_SHOW);
+  LittleFS.remove(p); wahlSpeichernUm = millis() + 3000;
+  return "";
+}
+
 void starteShow() {
-  ShowDaten *s = new ShowDaten();
-  char fehler[160] = "";
-  JsonDocument d;
-  if (deserializeJson(d, STANDARD_SHOW) || !ShowLeser(fehler, sizeof fehler).lies(d, *s)) Serial.printf("Show: %s\n", fehler);
-  showDaten = s;
-  automatik.starte(s, esp_random());
+  String m = ladeShow(STANDARD_SHOW);
+  if (m.length()) Serial.println("Show: " + m);
   File f = speicherDa ? LittleFS.open(WAHL_DATEI) : File();
   JsonDocument w;
   if (f && !deserializeJson(w, f)) {
+    const char *n = w["show"] | ""; if (*n && strcmp(n, showDaten->name)) waehleShow(n);
     nimmWahl(w.as<JsonObjectConst>());
     if (w["bpm"].is<float>()) mitOhr([&](Takt &o) { o.setzeTempo(sek(), w["bpm"]); });
     if (!strcmp(w["mode"] | "", "off")) modus = AUS;
@@ -114,6 +167,7 @@ void starteShow() {
 String live(const String &text) {
   JsonDocument d;
   if (deserializeJson(d, text) || !d.is<JsonObject>()) return "Die Daten sind nicht lesbar";
+  if (d["show"].is<const char *>()) { String m = waehleShow(d["show"].as<const char *>()); if (m.length()) return m; wahlSpeichernUm = millis() + 3000; }
   double jetzt = sek();
   bool tippen = d["tap"] | false, tempo = d["bpm"].is<float>(), frei = d["free"] | false;
   if (tippen || tempo || frei) {
@@ -137,10 +191,20 @@ String live(const String &text) {
   if (d["cue"].is<const char *>()) {
     for (int c = 0; c < showDaten->cues; c++) if (!strcmp(showDaten->cue[c].name, d["cue"])) { automatik.waehleCue(c); modus = AUTO; }
   }
+  if (d["scene"].is<const char *>()) {                       // kurze Szene, danach geht die Show weiter
+    for (int c = 0; c < showDaten->cues; c++) if (!strcmp(showDaten->cue[c].name, d["scene"])) automatik.wirfEin(c, constrain(d["beats"] | 8, 1, 64));
+  }
   if (d["next"] | false) automatik.naechster();
   if (d["bump"].is<const char *>()) {
     blitzTaste = !strcmp(d["bump"], "flash"); strobeTaste = !strcmp(d["bump"], "strobe") && automatik.wahl.strobe;
-    tasteBis = millis() + 1500;
+    tasteBis = millis() + constrain(d["hold"] | 1500, 50, 5000);
+  }
+  if (d["smoke"].is<float>() && !nebel(d["smoke"])) return "Die Nebelmaschine macht noch Pause";
+  if (d["track"].is<JsonObjectConst>()) {                      // laufender Titel und Farben vom Cover
+    JsonObjectConst x = d["track"]; Farbe f[3]; bool gut = x["colors"].size() == 3;
+    snprintf(titel, sizeof titel, "%s", x["title"] | ""); snprintf(interpret, sizeof interpret, "%s", x["artist"] | "");
+    for (int i = 0; i < 3 && gut; i++) { unsigned v; gut = sscanf(x["colors"][i] | "", "#%6x", &v) == 1; if (gut) f[i] = {(v >> 16 & 255) / 255.0f, (v >> 8 & 255) / 255.0f, (v & 255) / 255.0f}; }
+    automatik.setzeAlbum(gut, f);
   }
   JsonArrayConst ids = d["ids"];
   if (ids.size()) {
@@ -155,12 +219,15 @@ String live(const String &text) {
 // Alles, was sich laufend aendert. Lampen als Liste [Nr, Dimmer, R, G, B, UV, Strobe, Rotation, Pan, Tilt], damit es klein bleibt.
 void liveNach(JsonObject o) {
   Sperre s;
-  double schlag = takt.schlagBei(sek());
+  double t = sek(), schlag = takt.schlagBei(t); float bpm = takt.bpm();
+  bool ma = aktiv == Q_MA && fahrplan.hatTakt(t);
+  if (ma) { schlag = fahrplan.schlagBei(t); bpm = fahrplan.bpm(); }
   o["mode"] = MODUS_NAME[modus]; o["blackout"] = blackout; wahlNach(o["set"].to<JsonObject>());
-  o["beat"] = schlag; o["bpm"] = takt.bpm(); o["locked"] = takt.fest; o["sure"] = takt.sicher;
+  o["beat"] = schlag; o["bpm"] = bpm; o["src"] = QUELLE_WAHL[aktiv]; o["maBeat"] = ma; o["ma"] = fahrplan.gueltig(t); o["title"] = (const char *)titel; o["artist"] = (const char *)interpret; o["locked"] = takt.fest; o["sure"] = takt.sicher;
   o["mic"] = mikroDa; o["music"] = mikroHoert; o["level"] = takt.pegel; o["volts"] = mikroVolt; o["loud"] = mikroLaut;
   o["cue"] = automatik.cue >= 0 ? showDaten->cue[automatik.cue].name : ""; o["part"] = TEIL_NAME[automatik.teil];
-  o["energy"] = takt.energie; o["pal"] = showDaten->palette[automatik.palette].name;
+  o["energy"] = takt.energie; o["pal"] = automatik.farbName(); o["album"] = automatik.albumDa;
+  if (automatik.albumDa) for (int i = 0; i < 3; i++) { const Farbe &f = automatik.farben(Automatik::ALBUM).f[i]; char h[8]; snprintf(h, sizeof h, "#%02x%02x%02x", (int)lroundf(f.r * 255), (int)lroundf(f.g * 255), (int)lroundf(f.b * 255)); o["cover"].add(h); }
   JsonArray a = o["out"].to<JsonArray>();
   auto rund = [](float x) { return lroundf(x * 100) / 100.0; };
   for (int i = 0; i < rig->anzahl; i++) {
@@ -172,6 +239,10 @@ void liveNach(JsonObject o) {
   }
 }
 void showNach(JsonObject o) {
+  JsonArray l = o["shows"].to<JsonArray>(); l.add("Party");
+  if (speicherDa) for (int i = 0; i < 5; i++) { String p = String(SHOWS) + "/" + i + ".json"; if (LittleFS.exists(p)) { File f = LittleFS.open(p); l.add(showName(f.readString())); } }
+  o["name"] = (const char *)showDaten->name;
+  for (int i = 0; i < showDaten->woerter; i++) { JsonArray w = o["words"].add<JsonArray>(); w.add((const char *)showDaten->wort[i].wort); w.add((const char *)showDaten->cue[showDaten->wort[i].cue].name); w.add(showDaten->wort[i].schlaege); }
   for (int c = 0; c < showDaten->cues; c++) o["cues"].add((const char *)showDaten->cue[c].name);
   JsonObject t = o["sections"].to<JsonObject>();
   for (int k = 0; k < TEILE; k++) for (int i = 0; i < showDaten->teilN[k]; i++) t[TEIL_NAME[k]].add(showDaten->teil[k][i]);

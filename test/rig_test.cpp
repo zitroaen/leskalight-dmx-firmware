@@ -53,6 +53,12 @@ int main() {
   for (int i = 0; i < 33; i++) viele += i ? ",{\"f\":\"red\"}" : "{\"f\":\"red\"}";
   SOLL(!lies(viele + "]}]}],\"fixtures\":[]}"));
 
+  // WLED und Nebel
+  const std::string w = "{\"format\":1,\"types\":[{\"id\":\"w\",\"name\":\"W\",\"role\":\"pixel\",\"wled\":true},{\"id\":\"n\",\"name\":\"N\",\"role\":\"fog\",\"modes\":[{\"channels\":[{\"f\":\"fog\"}]}]}],\"fixtures\":[{\"id\":1,\"name\":\"S\",\"type\":\"w\",\"host\":\"192.168.1.60\",\"leds\":150},{\"id\":2,\"name\":\"N\",\"type\":\"n\",\"address\":200}]}";
+  SOLL(lies(w)); SOLL(rig.f[0].leds == 150 && rig.f[0].ip == 0xC0A8013Cu && rig.f[0].rolle == 5 && rig.f[1].rolle == 6);
+  { uint8_t q[513] = {}; Zustand v; v.dim = 1; rechne(rig.f[1], v, q); SOLL(q[200] == 0); v.nebel = 1; rechne(rig.f[1], v, q); SOLL(q[200] == 255); }
+  SOLL(!lies(ersetze(w, "192.168.1.60", "wled.local"))); SOLL(!lies(ersetze(w, "150", "0")));
+
   // Live-Anweisung: nur genannte Felder aendern sich, Unsinn wird begrenzt oder ignoriert
   JsonDocument j; Zustand l; l.r = 0.3f; l.b = 0.2f;
   deserializeJson(j, "{\"dim\":7,\"b\":\"rot\",\"pan\":-20}"); nimmZustand(j.as<JsonObjectConst>(), l);

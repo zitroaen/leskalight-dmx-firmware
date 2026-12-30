@@ -16,7 +16,7 @@ int main() {
   if (!ShowLeser(m, sizeof m).lies(j, s)) { printf("Show: %s\n", m); return 1; }
   printf("%d Cues, %d Paletten, ShowDaten %u Bytes, Rig %u Bytes\n", s.cues, s.paletten, (unsigned)sizeof s, (unsigned)sizeof rig);
   std::set<int> benutzt; for (int t = 0; t < TEILE; t++) for (int i = 0; i < s.teilN[t]; i++) benutzt.insert(s.teil[t][i]);
-  SOLL((int)benutzt.size() == s.cues);
+  SOLL((int)benutzt.size() == s.cues - 4); SOLL(s.woerter > 15);
 
   // Zehn Minuten Automatik: Grenzen, Motortempo, Abwechslung, Wechsel auf dem Takt
   for (int lauf = 0; lauf < 6; lauf++) {
@@ -55,6 +55,13 @@ int main() {
   SOLL(a.cue == 7 && a.palette == 2); a.waehleCue(99); a.schritt(0.1, 120, T_GROOVE, false, .5f, .5f, .5f); SOLL(a.cue == 7);
   a.naechster(); for (int i = 0; i < 60; i++) a.schritt(0.1 + i * 0.05, 120, T_GROOVE, false, .5f, .5f, .5f); SOLL(a.cue != 7);
 
+  // Einwurf: kurz Feuer, danach weiter. Bei "Halten" kommt der alte Cue zurueck
+  { Automatik e; e.starte(&s, 9); e.wahl.wechsel = 0; double b = 0; auto lauf = [&](double bis) { for (; b < bis; b += 0.05) e.schritt(b, 120, T_GROOVE, false, .5f, .5f, .5f); };
+    e.waehleCue(8); lauf(5); SOLL(e.cue == 8); int feuer = s.wort[0].cue; e.wirfEin(feuer, 8); lauf(9); SOLL(e.cue == feuer); lauf(14); SOLL(e.cue == 8);
+    e.wahl.wechsel = 32; e.wirfEin(feuer, 4); lauf(16); SOLL(e.cue == feuer); lauf(20); SOLL(e.cue != feuer); }
+  // Farben vom Album
+  { Automatik e; e.starte(&s, 9); Farbe f[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; e.setzeAlbum(true, f); for (int i = 0; i < 4000; i++) e.schritt(i * .05, 120, T_GROOVE, false, .5f, .5f, .5f);
+    SOLL(!strcmp(e.farbName(), "Album-Cover")); e.wahl.palette = 1; e.setzeAlbum(false, f); e.wahl.palette = -1; e.palette = 100; e.setzeAlbum(false, f); SOLL(e.palette == 0); }
   // Fehlerhafte Shows
   const std::string g = STANDARD_SHOW;
   SOLL(!lies("{}")); SOLL(!lies(ersetze(g, "\"Welle\",\"Kreise\"", "\"Gibtsnicht\",\"Kreise\""))); SOLL(!lies(ersetze(g, "#0020ff", "blau")));

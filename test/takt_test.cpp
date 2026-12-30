@@ -40,16 +40,19 @@ int main() {
   pruefe(0, 126, 0.82f, 0.5f); pruefe(1, 126, 1.22f, 0.5f); pruefe(0, 126, 1, 0.12f); pruefe(2, 126, 1, 1.5f);
 
   // Ablauf: 24 s Groove, 12 s ohne Bass, dann Drop, am Ende Stille
+  for (int art : {0, 2}) {
   Takt k; float buf[B]; double drop = -1; Teil vorDrop = T_STILLE; bool ruhig = false; double bps = 126 / 60.;
   for (long i = 0; i < 60 * 100; i++) {
-    double t = 0; for (int j = 0; j < B; j++) { t = (i * B + j) / (double)FS; buf[j] = t > 50 ? 0.001f * rausch() : 0.5f * ton(2, t, bps, 0, t > 24 && t < 36 ? 0 : 1); }
+    double t = 0; for (int j = 0; j < B; j++) { t = (i * B + j) / (double)FS; buf[j] = t > 50 ? 0.001f * rausch() : 0.5f * ton(art, t, bps, 0, t > 24 && t < 36 ? 0 : 1); }
     Teil v = k.teil; k.block(buf, B, t);
     if (t > 28 && t < 35) ruhig = ruhig || k.teil == T_AUFBAU || k.teil == T_RUHIG;
     if (k.teil == T_DROP && v != T_DROP && drop < 0) { drop = t; vorDrop = v; }
     if (fabs(t - 20) < 0.005) SOLL(k.teil == T_GROOVE);
   }
-  printf("Drop erkannt nach %.2f s (Musik: 36.00), davor Teil %s, am Ende %s, Drops %u\n", drop, TEIL_NAME[vorDrop], TEIL_NAME[k.teil], k.drops);
+  printf("Art %d: Drop erkannt nach %.2f s (Musik: 36.00), davor Teil %s, am Ende %s, Drops %u\n", art, drop, TEIL_NAME[vorDrop], TEIL_NAME[k.teil], k.drops);
   SOLL(ruhig); SOLL(drop > 36 && drop < 36.6); SOLL(k.teil == T_STILLE); SOLL(k.drops == 1);
+
+  }
 
   // Tippen
   Takt h; for (int i = 0; i < 5; i++) h.tippe(10 + i * 0.5);

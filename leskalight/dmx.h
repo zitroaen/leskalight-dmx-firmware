@@ -3,6 +3,7 @@
 #include "driver/uart.h"
 #include "pins.h"
 #include "rig.h"
+#include "fahrplan.h"
 #include "show.h"
 
 const uart_port_t DMX = UART_NUM_2;
@@ -40,13 +41,22 @@ template <class F> void mitOhr(F tu) {
   xSemaphoreGive(ohrSchloss);
   Sperre s; takt = neu;
 }
-enum Quelle : uint8_t { Q_AUTO, Q_MIKRO, Q_TEMPO };
+Fahrplan fahrplan;                // Takt aus Music Assistant
+enum Quelle : uint8_t { Q_AUTO, Q_MA, Q_MIKRO, Q_TEMPO };
 Quelle quelle = Q_AUTO;
+Quelle aktiv = Q_TEMPO;           // was gerade wirklich den Takt gibt
 bool mikroHoert = false;          // Mikrofon liefert Musik
 float master = 1;                 // Helligkeit fuer alles
 int vorlauf = 40;                 // Millisekunden, so viel frueher kommt das Licht
 bool blitzTaste = false, strobeTaste = false;
 uint32_t tasteBis = 0;            // Taste laeuft von selbst ab, falls das Handy die Verbindung verliert
+uint32_t nebelBis = 0, nebelAb = 0;   // Nebel laeuft bis, naechster Stoss fruehestens ab
+bool nebelAuto = false;           // Nebel beim Drop
+char titel[64] = "", interpret[64] = "";
+struct Farbpunkt { uint8_t r, g, b; };
+const int WLED_PUNKTE = 24;       // so viele gedachte Lampen je Streifen, dazwischen wird gemischt
+struct Streifen { uint32_t ip; int leds; Farbpunkt p[WLED_PUNKTE]; };
+Streifen streifen[8]; int streifenN = 0; volatile uint32_t bildNr = 0;
 double sek() { return esp_timer_get_time() / 1e6; }
 
 // Testablauf fuer alle Lampen: Farben, Helligkeit, Drehen, Welle, Kreis. i von n ist der Platz in der Reihe.
@@ -91,17 +101,53 @@ Teil gedachterTeil(double schlag, float &energie) {
   energie = 0.7f; return T_GROOVE;
 }
 
+// Ein Stoss Nebel, hoechstens fuenf Sekunden, danach mindestens dreissig Sekunden Pause
+bool nebel(float sekunden) {
+  uint32_t t = millis();
+  if ((int32_t)(t - nebelAb) < 0) return false;
+  uint32_t ms = grenze(sekunden, 0.5f, 5) * 1000;
+  nebelBis = t + ms; nebelAb = t + ms + 30000;
+  return true;
+}
+
 void rechneShow() {
   static uint32_t drops = 0; static Teil vorher = T_STILLE;
-  double schlag = takt.schlagBei(sek() + vorlauf / 1000.0);
-  if (quelle == Q_MIKRO || (quelle == Q_AUTO && mikroHoert)) {
+  double t = sek() + vorlauf / 1000.0, schlag = takt.schlagBei(t);
+  static uint32_t maDrops = 0;
+  if ((quelle == Q_AUTO || quelle == Q_MA) && fahrplan.gueltig(t)) {
+    aktiv = Q_MA;
+    float bpm = takt.bpm();
+    if (fahrplan.hatTakt(t)) { schlag = fahrplan.schlagBei(t); bpm = fahrplan.bpm(); }   // sonst Takt vom Mikrofon oder vom Tippen
+    Fahrplan::Bild b = fahrplan.bildBei(t);
+    if (fahrplan.drops != maDrops && nebelAuto) nebel(3);
+    automatik.schritt(schlag, bpm, b.teil, fahrplan.drops != maDrops, b.energie, b.bass, b.pegel);
+    maDrops = fahrplan.drops;
+    if (const Fahrplan::Einwurf *e = fahrplan.faellig(t))
+      for (int c = 0; c < showDaten->cues; c++) if (!strcmp(showDaten->cue[c].name, e->cue)) automatik.wirfEin(c, e->schlaege);
+  } else if (quelle == Q_MIKRO || (quelle == Q_AUTO && mikroHoert)) {
+    aktiv = Q_MIKRO;
+    if (takt.drops != drops && nebelAuto) nebel(3);
     automatik.schritt(schlag, takt.bpm(), takt.teil, takt.drops != drops, takt.energie, takt.bass, takt.pegel);
   } else {
+    aktiv = Q_TEMPO;
     float e; Teil q = gedachterTeil(schlag, e);
     automatik.schritt(schlag, takt.bpm(), q, q == T_DROP && vorher != T_DROP, e, e, e);
     vorher = q;
   }
   drops = takt.drops;
+}
+
+// Ein WLED-Streifen ist eine Reihe gedachter Lampen. Bei Handbetrieb, Tasten und "Finden" leuchtet er einfarbig.
+void maleStreifen(const Fixture &f, const Zustand &z, int nr, int n) {
+  if (streifenN >= 8) return;
+  Streifen &s = streifen[streifenN++]; s.ip = f.ip; s.leds = f.leds;
+  bool show = modus == AUTO && !findeId && !blitzTaste && !strobeTaste && !blackout;
+  for (int p = 0; p < WLED_PUNKTE; p++) {
+    Zustand x = z;
+    if (show) { x = automatik.lampe(f, nr * WLED_PUNKTE + p, n * WLED_PUNKTE); x.dim *= master; }
+    auto ton = [&](float v) { v = grenze(v * x.dim, 0, 1); return (uint8_t)(v * v * 255 + 0.5f); };   // quadratisch, sonst wirken dunkle Werte zu hell
+    s.p[p] = {ton(x.r), ton(x.g), ton(x.b)};
+  }
 }
 
 // Mischstufe: unten Automatik, Test oder Handbetrieb, darueber die Tasten, "Finden" und Master, ganz oben Blackout
@@ -113,6 +159,8 @@ void mische(uint32_t t) {
   for (int i = 0; i < rig->anzahl; i++) anzahl[rig->f[i].rolle]++;
   if (findeId && (int32_t)(t - findeBis) >= 0) findeId = 0;
   memset(dmx + 1, 0, 512);
+  streifenN = 0;
+  bool nebelAn = (int32_t)(t - nebelBis) < 0;
   for (int i = 0; i < rig->anzahl; i++) {
     const Fixture &f = rig->f[i];
     int nr = platz[f.rolle]++;
@@ -128,8 +176,9 @@ void mische(uint32_t t) {
       z.r = z.g = z.b = 1; z.uv = z.strobe = 0;
     }
     if (blackout) z.dim = 0;
+    z.nebel = nebelAn && f.hat(F_FOG) ? 1 : 0;
     bild[i] = z;
-    rechne(f, z, dmx);
+    if (f.leds) maleStreifen(f, z, nr, anzahl[f.rolle]); else rechne(f, z, dmx);
   }
 }
 
@@ -154,7 +203,7 @@ void dmxTask(void *) {
       ruhepegel(false); delayMicroseconds(BREAK_US);
       ruhepegel(true);  delayMicroseconds(MAB_US);
       uart_write_bytes(DMX, dmx, sizeof dmx);
-      pakete = pakete + 1;
+      pakete = pakete + 1; bildNr = bildNr + 1;
     }
     if (xTaskDelayUntil(&takt, pdMS_TO_TICKS(25)) == pdFALSE) { takt = xTaskGetTickCount(); vTaskDelay(1); }
   }

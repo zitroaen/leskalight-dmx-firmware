@@ -38,7 +38,7 @@ input[type=range]::-webkit-slider-runnable-track{height:1.5rem;border-radius:.75
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1.5rem;height:1.5rem;border-radius:50%;background:#fff;border:.28rem solid var(--akz)}
 input[type=range]::-moz-range-track{height:1.5rem;border-radius:.75rem;background:var(--el)}input[type=range]::-moz-range-progress{height:1.5rem;border-radius:.75rem;background:var(--akz)}
 input[type=range]::-moz-range-thumb{width:1rem;height:1rem;border-radius:50%;background:#fff;border:.28rem solid var(--akz)}
-#buehne{display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r);background:#050609}
+#buehne{cursor:grab;touch-action:pan-y;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r);background:#050609}
 .jetzt{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-top:.8rem}.jetzt>div{flex:1 1 14rem;min-width:0;min-height:3rem}.jetzt button{flex:1 0 auto}.jetzt b{display:block;font-size:1.25rem;line-height:1.25;overflow-wrap:anywhere}
 .tasten{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.8rem}.tasten button{min-height:3.6rem;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none}.tasten button.an{background:#fff;color:#111}
 #puls{width:.8rem;height:.8rem;border-radius:50%;background:var(--akz);flex:none}
@@ -66,7 +66,7 @@ dialog::backdrop{background:#000b}
 label.ein{display:block;margin:.7rem 0}label.ein>span{display:block;color:var(--leise);font-size:.9rem;margin-bottom:.25rem}
 label.haken{display:flex;gap:.7rem;align-items:center;min-height:2.75rem;cursor:pointer}label.haken input{width:1.35rem;height:1.35rem;accent-color:var(--akz)}
 input:not([type]),input[type=number],select{width:100%;background:var(--bg);border:1px solid var(--rand);border-radius:.75rem;padding:.5rem .7rem;min-height:2.75rem}
-.zwei{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.drei{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}.zwei{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
 .ch{display:grid;grid-template-columns:1.6rem minmax(0,1fr) repeat(3,3.7rem) 2.75rem;gap:.35rem;align-items:center;margin:.3rem 0;font-size:.92rem}
 .ch input{padding:.4rem;min-width:0}.ch.kopfz{color:var(--leise);font-size:.85rem}
 .unten{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.1rem}.unten .weg{margin-left:auto}
@@ -86,18 +86,19 @@ details summary::before{content:'›';font-size:1.4rem;margin-right:.6rem;transi
 const $=s=>document.querySelector(s);
 function h(tag,a,...kinder){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='value'||k==='checked'||k==='disabled'||k==='selected')e[k]=v;else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v)}e.append(...kinder.flat(9).filter(x=>x!=null&&x!==false));return e}
 const kopie=o=>JSON.parse(JSON.stringify(o));
-const FKT={pan:'Pan (drehen)',pan_fine:'Pan fein',tilt:'Tilt (neigen)',tilt_fine:'Tilt fein',speed:'Motor-Tempo (fester Wert)',dimmer:'Dimmer',strobe:'Strobe',red:'Rot',green:'Grün',blue:'Blau',white:'Weiß',amber:'Amber',uv:'UV',rotation:'Rotation (Motor)',fixed:'Fester Wert'};
-const ROLLE={mover:'Mover (bewegter Kopf)',wash:'Wash (Flächenlicht)',strobe:'Strobe',effect:'Effekt',pixel:'Pixel'};
+const FKT={pan:'Pan (drehen)',pan_fine:'Pan fein',tilt:'Tilt (neigen)',tilt_fine:'Tilt fein',speed:'Motor-Tempo (fester Wert)',dimmer:'Dimmer',strobe:'Strobe',red:'Rot',green:'Grün',blue:'Blau',white:'Weiß',amber:'Amber',uv:'UV',rotation:'Rotation (Motor)',fog:'Nebel',fixed:'Fester Wert'};
+const ROLLE={mover:'Mover (bewegter Kopf)',wash:'Wash (Flächenlicht)',strobe:'Strobe',effect:'Effekt',pixel:'Pixel (LED-Streifen)',fog:'Nebel'};
 const ch=s=>s.split(' ').map(f=>({f}));
-const VORLAGEN=[['RGB, 3 Kanäle','wash','red green blue'],['RGBW, 4 Kanäle','wash','red green blue white'],['Dimmer + RGB, 4 Kanäle','wash','dimmer red green blue'],['RGBWA + UV, 6 Kanäle','wash','red green blue white amber uv'],['Nur Dimmer, 1 Kanal','wash','dimmer'],['Moving Head, 11 Kanäle','mover','pan pan_fine tilt tilt_fine speed dimmer strobe red green blue white']];
+const VORLAGEN=[['RGB, 3 Kanäle','wash','red green blue'],['RGBW, 4 Kanäle','wash','red green blue white'],['Dimmer + RGB, 4 Kanäle','wash','dimmer red green blue'],['RGBWA + UV, 6 Kanäle','wash','red green blue white amber uv'],['Nur Dimmer, 1 Kanal','wash','dimmer'],['Moving Head, 11 Kanäle','mover','pan pan_fine tilt tilt_fine speed dimmer strobe red green blue white'],['WLED-Streifen (über WLAN)','pixel',null],['Nebelmaschine, 1 Kanal','fog','fog']];
 const FARBEN=[['Weiß',1,1,1],['Rot',1,0,0],['Orange',1,.35,0],['Amber',1,.5,0],['Gelb',1,.85,0],['Grün',0,1,0],['Cyan',0,1,1],['Blau',0,0,1],['Violett',.45,0,1],['Magenta',1,0,.7]];
 let rig=null,st=null,show=null,seite='show',teil='patch',wahl=new Set();
 const LEER={dim:0,r:0,g:0,b:0,uv:0,strobe:0,rot:0,pan:0,tilt:0};
 const TEILE={silence:'Pause',calm:'Ruhig',groove:'Groove',build:'Aufbau',drop:'Drop'};
 
 const typ=f=>rig.types.find(t=>t.id===f.type);
-const kanaele=f=>typ(f).modes[f.mode||0].channels;
-const kann=(f,fkt)=>kanaele(f).some(c=>c.f===fkt);
+const wled=f=>!!typ(f).wled;
+const kanaele=f=>wled(f)?[]:typ(f).modes[f.mode||0].channels;
+const kann=(f,fkt)=>wled(f)?['red','green','blue'].includes(fkt):kanaele(f).some(c=>c.f===fkt);
 const farbig=f=>['red','green','blue','white','amber'].some(x=>kann(f,x));
 const ende=f=>f.address+kanaele(f).length-1;
 const lage=id=>st&&st.out.find(x=>x.id===id)||{id,...LEER};
@@ -128,38 +129,53 @@ function modus(m){st.mode=m;if(m==='off')st.out.forEach(x=>Object.assign(x,LEER)
 // Zustand laufend holen. Eigene Eingaben haben Vorrang, bis sie angekommen sind.
 const alsZustand=a=>({id:a[0],dim:a[1],r:a[2],g:a[3],b:a[4],uv:a[5],strobe:a[6],rot:a[7],pan:a[8],tilt:a[9]});
 async function hole(){
-  const t0=Date.now(),l=await api('live');if(zuletzt>t0||laeuft||offen.length)return;
+  const t0=Date.now(),l=await api('live');if(show&&l.set.show!==show.name){show=await api('show');setTimeout(zeige)}if(zuletzt>t0||laeuft||offen.length)return;
   l.out=l.out.map(alsZustand);l.um=performance.now();st=l}
 async function runde(){
   if(!document.hidden&&rig&&!laeuft&&Date.now()-zuletzt>250){try{await hole();frisch()}catch(e){}}
   setTimeout(runde,seite==='setup'?2500:st&&st.mode==='manual'?700:140)}
 
 // ---------- Buehne ----------
-const bild={};
+// Räumliche Ansicht. Meter: x nach rechts, y nach oben, z nach vorne zum Publikum. Ziehen dreht die Ansicht.
+const bild={},RAUM={x:3.2,y:3,h:-1.6,v:5},kam={dreh:.45,hoch:.2};
+function platz(f){if(f.pos)return f.pos;const l=rig.fixtures,strahler=l.filter(x=>!wled(x)),i=strahler.indexOf(f),n=strahler.length;
+  if(wled(f))return[0,2.4-.3*l.filter(wled).indexOf(f),-1.5];return[n>1?+(-2.4+4.8*i/(n-1)).toFixed(1):0,.2,0]}
 function css(z){const m=Math.max(z.r,z.g,z.b,z.uv),d=st.blackout?0:z.dim;if(!d||!m)return'#090a0e';const k=.25+.75*d,f=x=>Math.round(255*Math.min(1,x)*k);return`rgb(${f(z.r+.4*z.uv)},${f(z.g)},${f(z.b+.9*z.uv)})`}
-function buehne(){return h('canvas',{id:'buehne',role:'img','aria-label':'Vorschau: So leuchten die Lampen gerade'})}
+function buehne(){const c=h('canvas',{id:'buehne',role:'img','aria-label':'Räumliche Vorschau: So leuchten die Lampen gerade'});let x0,y0;
+  c.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{if(!c.hasPointerCapture(e.pointerId))return;kam.dreh+=(e.clientX-x0)*.008;kam.hoch=Math.max(-.05,Math.min(1.35,kam.hoch+(e.clientY-y0)*.006));x0=e.clientX;y0=e.clientY};return c}
 function male(){
   requestAnimationFrame(male);if(!st||!rig||document.hidden)return;
   const schlag=st.beat+(performance.now()-st.um)/60000*st.bpm,ph=schlag-Math.floor(schlag),an=st.mode==='auto'||st.music;
   $('#puls').style.opacity=an?.25+.75*Math.exp(-4*ph):.25;
   const c=$('#buehne');if(!c)return;
   const dpr=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*dpr),H=Math.round(c.clientHeight*dpr);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
-  const g=c.getContext('2d');g.globalCompositeOperation='source-over';g.fillStyle='#050609';g.fillRect(0,0,W,H);
-  const boden=H*.86;g.fillStyle='#0e1018';g.fillRect(0,boden,W,H-boden);
-  const n=rig.fixtures.length;
-  rig.fixtures.forEach((f,i)=>{
-    const z=lage(f.id),b=bild[f.id]=bild[f.id]||{...z},k=.3;for(const x in LEER){b[x]+=((z[x]||0)-b[x])*(x==='pan'||x==='tilt'?.18:k)}
-    const x=W*(n>1?.1+.8*i/(n-1):.5),y=boden-H*.03,d=st.blackout?0:b.dim,kopf=kann(f,'pan')||kann(f,'tilt');
+  const g=c.getContext('2d'),sy=Math.sin(kam.dreh),cy=Math.cos(kam.dreh),sp=Math.sin(kam.hoch),cp=Math.cos(kam.hoch),brenn=H*1.75;
+  const P=([x,y,z])=>{y-=1.25;const a=x*cy-z*sy,t=x*sy+z*cy,u=y*cp-t*sp,w=9-(y*sp+t*cp);return[W/2+a/w*brenn,H*.52-u/w*brenn,brenn/w]};
+  g.globalCompositeOperation='source-over';g.fillStyle='#050609';g.fillRect(0,0,W,H);
+  const linie=(p,q)=>{const a=P(p),b=P(q);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])};
+  g.strokeStyle='#1c2030';g.lineWidth=dpr;g.beginPath();
+  for(let x=-3;x<=3;x++)linie([x,0,RAUM.h],[x,0,3]);for(let z=-1.6;z<=3.1;z+=.92)linie([-3,0,z],[3,0,z]);g.stroke();
+  g.strokeStyle='#2a3044';g.beginPath();for(const x of[-RAUM.x,RAUM.x]){linie([x,0,RAUM.h],[x,RAUM.y,RAUM.h])}linie([-RAUM.x,RAUM.y,RAUM.h],[RAUM.x,RAUM.y,RAUM.h]);linie([-RAUM.x,0,RAUM.h],[RAUM.x,0,RAUM.h]);g.stroke();
+  for(const f of rig.fixtures){
+    if(typ(f).role==='fog')continue;
+    const z=lage(f.id),b=bild[f.id]=bild[f.id]||{...z};for(const x in LEER)b[x]+=((z[x]||0)-b[x])*(x==='pan'||x==='tilt'?.18:.3);
+    const o=platz(f),d=st.blackout?0:Math.min(1,b.dim),[X,Y,M]=P(o),um=f.hanging?-1:1;
     const farbe=a=>`rgba(${[b.r+.4*b.uv,b.g,b.b+.9*b.uv].map(v=>Math.round(255*Math.min(1,v))).join()},${a})`;
+    // Strahl bis zur Wand, Decke oder zum Boden
+    const strahl=(v,kraft,breit)=>{let L=8;[[RAUM.x,-RAUM.x],[RAUM.y,0],[RAUM.v,RAUM.h]].forEach(([p,m],i)=>{if(Math.abs(v[i])>1e-3){const t=((v[i]>0?p:m)-o[i])/v[i];if(t>.05&&t<L)L=t}});
+      const e=o.map((q,i)=>q+v[i]*L),[ex,ey,em]=P(e),dx=ex-X,dy=ey-Y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,r1=.035*M,r2=breit*L*em,fl=g.createLinearGradient(X,Y,ex,ey);
+      fl.addColorStop(0,farbe(kraft));fl.addColorStop(1,farbe(kraft*.18));g.fillStyle=fl;g.beginPath();g.moveTo(X+nx*r1,Y+ny*r1);g.lineTo(ex+nx*r2,ey+ny*r2);g.lineTo(ex-nx*r2,ey-ny*r2);g.lineTo(X-nx*r1,Y-ny*r1);g.fill();
+      const s=g.createRadialGradient(ex,ey,0,ex,ey,r2*1.5);s.addColorStop(0,farbe(kraft*.8));s.addColorStop(1,farbe(0));g.fillStyle=s;g.fillRect(ex-r2*1.5,ey-r2*1.5,r2*3,r2*3)};
     g.globalCompositeOperation='lighter';
-    if(d>.01){
-      if(kopf){const p=b.pan*Math.PI/180,t=b.tilt*Math.PI/180,dx=Math.sin(t)*Math.sin(p),dy=Math.cos(t),nah=Math.sin(t)*Math.cos(p),L=H*1.05,ex=x+dx*L,ey=y-dy*L,len=Math.hypot(dx,dy)||.01,br=H*(.05+.06*Math.abs(nah)),nx=-dy/len,ny=-dx/len;
-        const v=g.createLinearGradient(x,y,ex,ey);v.addColorStop(0,farbe(.75*d));v.addColorStop(1,farbe(0));g.fillStyle=v;
-        g.beginPath();g.moveTo(x+nx*H*.012,y+ny*H*.012);g.lineTo(ex+nx*br,ey+ny*br);g.lineTo(ex-nx*br,ey-ny*br);g.lineTo(x-nx*H*.012,y-ny*H*.012);g.fill()}
-      else{b.w=(b.w||0)+b.rot*.05;for(let s=0;s<9;s++){const a=b.w+s*Math.PI*2/9,ex=x+Math.cos(a)*H*.6,ey=y-Math.abs(Math.sin(a))*H*.6,v=g.createLinearGradient(x,y,ex,ey);v.addColorStop(0,farbe(.5*d));v.addColorStop(1,farbe(0));g.strokeStyle=v;g.lineWidth=H*.014;g.beginPath();g.moveTo(x,y);g.lineTo(ex,ey);g.stroke()}}
-      const v=g.createRadialGradient(x,y,0,x,y,H*.13);v.addColorStop(0,farbe(d));v.addColorStop(1,farbe(0));g.fillStyle=v;g.fillRect(x-H*.13,y-H*.13,H*.26,H*.26)}
-    g.globalCompositeOperation='source-over';g.fillStyle=d>.01?'#fff':'#3a4056';g.beginPath();g.arc(x,y,H*.014,0,7);g.fill();
-    if(seite==='hand'&&wahl.has(f.id)){g.strokeStyle='#ffbf3f';g.lineWidth=2*dpr;g.beginPath();g.arc(x,y,H*.035,0,7);g.stroke()}})}
+    if(wled(f)){const a=P([o[0]-1.8,o[1],o[2]]),e=P([o[0]+1.8,o[1],o[2]]);for(const[br,al]of[[.22,.2],[.06,.9]]){g.strokeStyle=farbe(al*d);g.lineWidth=br*M;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(e[0],e[1]);g.stroke()}}
+    else if(d>.01){
+      if(kann(f,'pan')||kann(f,'tilt')){const p=b.pan*Math.PI/180,t=b.tilt*Math.PI/180;strahl([Math.sin(t)*Math.sin(p),um*Math.cos(t),Math.sin(t)*Math.cos(p)],.75*d,.045)}
+      else if(kann(f,'rotation')){b.w=(b.w||0)+b.rot*.05;for(let i=0;i<10;i++){const a=b.w+i*Math.PI/5,n=i%2?.55:1.05;strahl([Math.sin(n)*Math.sin(a),um*Math.cos(n),Math.sin(n)*Math.cos(a)],.4*d,.018)}}
+      const r=.45*M,v=g.createRadialGradient(X,Y,0,X,Y,r);v.addColorStop(0,farbe(d));v.addColorStop(1,farbe(0));g.fillStyle=v;g.fillRect(X-r,Y-r,2*r,2*r)}
+    g.globalCompositeOperation='source-over';
+    if(!wled(f)){g.fillStyle=d>.01?'#fff':'#454c63';g.beginPath();g.arc(X,Y,.06*M,0,7);g.fill()}
+    if(seite==='hand'&&wahl.has(f.id)){g.strokeStyle='#ffbf3f';g.lineWidth=2*dpr;g.beginPath();g.arc(X,Y,.17*M,0,7);g.stroke()}}}
 
 // ---------- Bausteine ----------
 const seg=(name,werte,holt,tut)=>{const e=h('div',{class:'seg',role:'group','aria-label':name},werte.map(([w,t])=>h('button',{onclick:()=>tut(w)},t)));beob(()=>[...e.children].forEach((b,i)=>b.setAttribute('aria-pressed',werte[i][0]===holt())));return e};
@@ -180,21 +196,21 @@ function taste(name,bump){
   e.addEventListener('pointerdown',ev=>{e.setPointerCapture(ev.pointerId);an()});for(const x of['pointerup','pointercancel','lostpointercapture','blur'])e.addEventListener(x,aus);
   e.addEventListener('keydown',ev=>{if((ev.key===' '||ev.key==='Enter')&&!ev.repeat){ev.preventDefault();an()}});e.addEventListener('keyup',aus);e.addEventListener('contextmenu',ev=>ev.preventDefault());return e}
 function showSeite(){
-  const name=h('b'),info=h('span',{class:'leise'}),knopf=h('button',{class:'haupt',onclick:()=>modus(st.mode==='auto'?'off':'auto')}),next=h('button',{onclick:()=>sende({next:true})},'Nächster Look');
-  beob(()=>{const a=st.mode==='auto';txt(name,a?st.cue||'Show startet':st.mode==='test'?'Testablauf läuft':st.mode==='manual'?'Handbetrieb':'Show ist aus');txt(info,a?TEILE[st.part]+' · '+st.pal:'');txt(knopf,a?'Stoppen':'Show starten');knopf.className=a?'':'haupt';next.disabled=!a});
+  const name=h('b'),info=h('span',{class:'leise'}),lied=h('div',{class:'leise'}),knopf=h('button',{class:'haupt',onclick:()=>modus(st.mode==='auto'?'off':'auto')}),next=h('button',{onclick:()=>sende({next:true})},'Nächster Look');
+  beob(()=>{const a=st.mode==='auto';txt(name,a?st.cue||'Show startet':st.mode==='test'?'Testablauf läuft':st.mode==='manual'?'Handbetrieb':'Show ist aus');txt(info,a?TEILE[st.part]+' · '+st.pal:'');txt(lied,st.ma&&st.title?'♪ '+st.title+(st.artist?', '+st.artist:''):'');txt(knopf,a?'Stoppen':'Show starten');knopf.className=a?'':'haupt';next.disabled=!a});
   const looks=Object.entries(TEILE).map(([k,t])=>[h('h3',{},t),h('div',{class:'chips'},show.sections[k].map(i=>{const c=show.cues[i],b=h('button',{class:'chip',onclick:()=>{st.cue=c;st.mode='auto';sende({cue:c});frisch()}},c);beob(()=>b.setAttribute('aria-pressed',st.mode==='auto'&&st.cue===c));return b}))]);
-  const farben=[['','Automatisch',null],...show.palettes.map(p=>[p.name,p.name,p.colors])].map(([w,t,f])=>{const b=h('button',{class:'chip',onclick:()=>stelle({palette:w})},f&&h('span',{class:'muster'},f.map(x=>h('i',{style:'background:'+x}))),t);beob(()=>b.setAttribute('aria-pressed',st.set.palette===w));return b});
+  const farben=[['','Automatisch',null],...show.palettes.map(p=>[p.name,p.name,p.colors])].map(([w,t,f])=>{const b=h('button',{class:'chip',onclick:()=>stelle({palette:w})},(f||!w)&&h('span',{class:'muster',hidden:!f},(f||['','','']).map(x=>h('i',{style:'background:'+x}))),h('span',{},t));beob(()=>{b.setAttribute('aria-pressed',st.set.palette===w);if(!w){const m=b.firstChild;m.hidden=!st.album;(st.cover||[]).forEach((x,i)=>{m.children[i].style.background=x});txt(b.lastChild,st.album?'Album-Cover':'Automatisch')}});return b});
   const bpm=h('b'),hoert=h('p',{class:'leise',role:'status'}),balken=h('i'),frei=h('button',{class:'klein',onclick:()=>{st.locked=false;sende({free:true});frisch()}},'Tempo lösen');
   beob(()=>{txt(bpm,String(Math.round(st.bpm)));balken.style.width=(st.music||st.mic?Math.min(100,st.level*100):0)+'%';frei.hidden=!st.locked||!st.mic;
-    txt(hoert,st.set.source==='tempo'?'Die Show läuft nach dem getippten Tempo.':st.music?'Mikrofon hört die Musik und gibt den Takt vor.':st.mic?'Mikrofon ist da, erkennt aber noch keinen klaren Takt. Bis dahin gilt das Tempo.':'Kein Mikrofon gefunden. Tippe den Takt der Musik mit, viermal genügt.')});
-  const lead=schieber('Licht früher oder später',-200,200,5,st.set.lead,v=>v===0?'0 ms':Math.abs(v)+(v>0?' ms früher':' ms später'),v=>{st.set.lead=v;sende({set:{lead:v}})}),blitz=h('input',{type:'checkbox',onchange:e=>stelle({strobe:e.target.checked})});
-  beob(()=>{lead.regler.setze(st.set.lead);blitz.checked=st.set.strobe});
-  return h('div',{class:'spalten'},h('div',{},h('section',{class:'karte'},buehne(),h('div',{class:'jetzt'},h('div',{},name,info),next,knopf),masterRegler(),h('div',{class:'tasten'},taste('Blitz halten','flash'),taste('Strobe halten','strobe')))),
-    h('div',{},karte('Stil',zeile('Energie',seg('Energie',[['calm','Ruhig'],['auto','Automatisch'],['full','Voll']],()=>st.set.energy,w=>stelle({energy:w}))),
+    txt(hoert,st.src==='ma'?(st.maBeat?'Music Assistant gibt den Takt vor.':'Music Assistant liefert die Energie. Der Takt kommt '+(st.music?'vom Mikrofon.':'vom getippten Tempo.')):st.set.source==='tempo'?'Die Show läuft nach dem getippten Tempo.':st.music?'Mikrofon hört die Musik und gibt den Takt vor.':st.mic?'Mikrofon ist da, erkennt aber noch keinen klaren Takt. Bis dahin gilt das Tempo.':'Kein Mikrofon gefunden. Tippe den Takt der Musik mit, viermal genügt.')});
+  const lead=schieber('Licht früher oder später',-200,200,5,st.set.lead,v=>v===0?'0 ms':Math.abs(v)+(v>0?' ms früher':' ms später'),v=>{st.set.lead=v;sende({set:{lead:v}})}),blitz=h('input',{type:'checkbox',onchange:e=>stelle({strobe:e.target.checked})}),nebel=h('input',{type:'checkbox',onchange:e=>stelle({fog:e.target.checked})}),hatNebel=rig.fixtures.some(f=>kann(f,'fog'));
+  beob(()=>{lead.regler.setze(st.set.lead);blitz.checked=st.set.strobe;nebel.checked=st.set.fog});
+  return h('div',{class:'spalten'},h('div',{},h('section',{class:'karte'},buehne(),h('div',{class:'jetzt'},h('div',{},name,info,lied),next,knopf),masterRegler(),h('div',{class:'tasten'},taste('Blitz halten','flash'),taste('Strobe halten','strobe'),hatNebel&&h('button',{onclick:()=>sende({smoke:3})},'Nebel, 3 Sekunden')))),
+    h('div',{},karte('Stil',show.shows.length>1&&zeile('Show',h('div',{class:'chips'},show.shows.map(n=>{const b=h('button',{class:'chip',onclick:async()=>{try{await api('live',{show:n});show=await api('show');await hole();zeige()}catch(e){melde(e.message)}}},n);beob(()=>b.setAttribute('aria-pressed',st.set.show===n));return b}))),zeile('Energie',seg('Energie',[['calm','Ruhig'],['auto','Automatisch'],['full','Voll']],()=>st.set.energy,w=>stelle({energy:w}))),
         zeile('Look wechseln',seg('Look wechseln',[[16,'Oft'],[32,'Normal'],[64,'Selten'],[0,'Halten']],()=>st.set.change,w=>stelle({change:w}))),zeile('Farben',h('div',{class:'chips'},farben))),
       karte('Takt',h('div',{class:'tempo'},h('div',{},bpm,h('div',{class:'leise'},'BPM')),frei,h('button',{onpointerdown:()=>sende({tap:true}),onkeydown:e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)sende({tap:true})}},'Im Takt tippen')),
-        h('div',{class:'pegel','aria-hidden':'true'},balken),hoert,seg('Quelle',[['auto','Automatisch'],['mic','Mikrofon'],['tempo','Tempo']],()=>st.set.source,w=>stelle({source:w})),
-        h('details',{},h('summary',{},'Feinabstimmung'),lead,h('label',{class:'haken'},blitz,'Strobe erlauben (höchstens vier Blitze pro Sekunde)'))),
+        h('div',{class:'pegel','aria-hidden':'true'},balken),hoert,seg('Quelle',[['auto','Auto'],['ma','Musik-Server'],['mic','Mikrofon'],['tempo','Tempo']],()=>st.set.source,w=>stelle({source:w})),
+        h('details',{},h('summary',{},'Feinabstimmung'),lead,h('label',{class:'haken'},blitz,'Strobe erlauben (höchstens vier Blitze pro Sekunde)'),hatNebel&&h('label',{class:'haken'},nebel,'Nebel beim Drop'))),
       karte('Looks',h('p',{class:'leise'},'Antippen startet einen Look sofort. Danach wählt die Automatik weiter, außer bei „Halten“.'),looks)))}
 
 // ---------- Hand ----------
@@ -226,24 +242,24 @@ function handSeite(){
   return h('div',{class:'spalten'},links,h('div',{},rechts))}
 
 // ---------- Patch ----------
-function konflikt(f,l=rig.fixtures){return l.find(g=>g.id!==f.id&&g.address<=ende(f)&&ende(g)>=f.address)}
+function konflikt(f,l=rig.fixtures){return wled(f)?null:l.find(g=>g.id!==f.id&&!wled(g)&&g.address<=ende(f)&&ende(g)>=f.address)}
 const gleich=(f,g)=>f.address===g.address&&f.type===g.type&&(f.mode||0)===(g.mode||0);
-function frei(n){const letzte=Math.max(0,...rig.fixtures.map(ende));if(letzte+n<=512)return letzte+1;
-  for(let a=1;a+n<=513;a++)if(!rig.fixtures.some(f=>f.address<a+n&&ende(f)>=a))return a;return 1}
+function frei(n){const dmx=rig.fixtures.filter(f=>!wled(f)),letzte=Math.max(0,...dmx.map(ende));if(letzte+n<=512)return letzte+1;
+  for(let a=1;a+n<=513;a++)if(!dmx.some(f=>f.address<a+n&&ende(f)>=a))return a;return 1}
 async function speichere(neu,feld){try{await api('rig',neu);rig=neu;await hole();zeige();return true}catch(e){if(feld)feld.textContent=e.message;else melde(e.message);return false}}
 function finde(f){sende({find:f.id});melde(f.name+' blinkt 5 Sekunden weiß')}
 function patch(){
   const l=rig.fixtures,schieb=async(i,d)=>{const n=kopie(rig);[n.fixtures[i],n.fixtures[i+d]]=[n.fixtures[i+d],n.fixtures[i]];await speichere(n)};
   return h('section',{class:'karte'},[h('div',{class:'titel'},h('h2',{},'Fixtures im Patch'),h('button',{class:'haupt',disabled:!rig.types.length||l.length>=32,onclick:neuesFixture},'Hinzufügen')),
     h('p',{class:'leise'},'Reihenfolge wie sie von links nach rechts stehen. Danach verteilen sich Wellen und Fächer.'),
-    h('div',{id:'band',role:'img','aria-label':'Belegte DMX-Adressen'},l.map(f=>{const k=konflikt(f);return h('i',{class:k&&!gleich(f,k)?'doppelt':null,style:`left:${(f.address-1)/5.12}%;width:${kanaele(f).length/5.12}%`,title:f.name})})),
+    h('div',{id:'band',role:'img','aria-label':'Belegte DMX-Adressen'},l.filter(f=>!wled(f)).map(f=>{const k=konflikt(f);return h('i',{class:k&&!gleich(f,k)?'doppelt':null,style:`left:${(f.address-1)/5.12}%;width:${kanaele(f).length/5.12}%`,title:f.name})})),
     h('div',{class:'reihe leise',style:'justify-content:space-between'},h('span',{},'1'),h('span',{},'512')),
     h('ul',{class:'liste'},l.map((f,i)=>{const k=konflikt(f);return h('li',{},
-      h('div',{},h('div',{},f.name),h('div',{class:'leise'},h('span',{class:'adr'},f.address+' bis '+ende(f)),' · '+typ(f).name),
+      h('div',{},h('div',{},f.name),h('div',{class:'leise'},h('span',{class:'adr'},wled(f)?f.host+', '+f.leds+' LEDs':f.address+(ende(f)>f.address?' bis '+ende(f):'')),' · '+typ(f).name),
         k&&h('div',{class:gleich(f,k)?'leise':'fehler'},gleich(f,k)?'Gleiche Adresse wie '+k.name+', beide machen dasselbe':'Adressen überschneiden sich mit '+k.name)),
       h('button',{class:'klein',disabled:!i,'aria-label':f.name+' nach links',onclick:()=>schieb(i,-1)},'↑'),
       h('button',{class:'klein',disabled:i===l.length-1,'aria-label':f.name+' nach rechts',onclick:()=>schieb(i,1)},'↓'),
-      h('button',{class:'klein',onclick:()=>finde(f)},'Finden'),h('button',{class:'klein',onclick:()=>fixture(f)},'Ändern'))}))])}
+      typ(f).role!=='fog'&&h('button',{class:'klein',onclick:()=>finde(f)},'Finden'),h('button',{class:'klein',onclick:()=>fixture(f)},'Ändern'))}))])}
 function dialog(titel,inhalt,sichern,mehr){
   const d=$('#dlg'),fehl=h('p',{class:'fehler',role:'alert'});
   d.replaceChildren(h('form',{onsubmit:async e=>{e.preventDefault();if(await sichern(fehl))d.close()}},h('h2',{},titel),inhalt,fehl,
@@ -252,45 +268,54 @@ function dialog(titel,inhalt,sichern,mehr){
 const feld=(name,e)=>h('label',{class:'ein'},h('span',{},name),e);
 const zahl=(v,min,max)=>h('input',{type:'number',value:v,min,max,step:1,required:true,inputmode:'numeric'});
 function typwahl(f){const t=h('select',{},rig.types.map(x=>h('option',{value:x.id,selected:x.id===f.type},x.name))),m=h('select',{});
-  const fuelle=()=>m.replaceChildren(...rig.types.find(x=>x.id===t.value).modes.map((x,i)=>h('option',{value:i,selected:i===(f.mode||0)&&t.value===f.type},x.name||x.channels.length+' Kanäle')));
+  const fuelle=()=>m.replaceChildren(...(rig.types.find(x=>x.id===t.value).modes||[]).map((x,i)=>h('option',{value:i,selected:i===(f.mode||0)&&t.value===f.type},x.name||x.channels.length+' Kanäle')));
   fuelle();return{t,m,fuelle}}
+const vonTyp=t=>rig.types.find(x=>x.id===t.value);
+function wledFelder(f){const host=h('input',{value:f.host||'',placeholder:'192.168.1.60',inputmode:'decimal',pattern:'\\d+\\.\\d+\\.\\d+\\.\\d+',title:'IP-Adresse, zum Beispiel 192.168.1.60'}),leds=zahl(f.leds||60,1,1000);
+  return{host,leds,e:h('div',{class:'zwei'},feld('IP-Adresse',host),feld('Anzahl LEDs',leds))}}
 function neuesFixture(){
-  const f={type:rig.types[0].id,mode:0},{t,m,fuelle}=typwahl(f),name=h('input',{value:rig.types[0].name,maxlength:30,required:true}),zahlE=zahl(1,1,32-rig.fixtures.length),adr=zahl(1,1,512);
-  const laenge=()=>rig.types.find(x=>x.id===t.value).modes[m.value].channels.length,vorschlag=()=>{adr.value=frei(laenge()*(+zahlE.value||1))};
-  t.onchange=()=>{fuelle();name.value=rig.types.find(x=>x.id===t.value).name;vorschlag()};m.onchange=zahlE.onchange=vorschlag;vorschlag();
-  dialog('Fixture hinzufügen',[feld('Fixture Type',t),feld('Modus, wie am Gerät eingestellt',m),h('div',{class:'zwei'},feld('Anzahl',zahlE),feld('Erste DMX-Adresse',adr)),feld('Name',name),
-    h('p',{class:'leise'},'Bei mehreren folgen die Adressen direkt aufeinander. Stelle sie genauso an den Lampen ein.')],
-    async fehl=>{const n=kopie(rig),z=+zahlE.value;let id=Math.max(0,...n.fixtures.map(x=>x.id));
-      for(let i=0;i<z;i++)n.fixtures.push({id:++id,name:name.value.trim()+(z>1?' '+(i+1):''),type:t.value,mode:+m.value,address:+adr.value+i*laenge()});return speichere(n,fehl)})}
+  const f={type:rig.types[0].id,mode:0},{t,m,fuelle}=typwahl(f),name=h('input',{value:rig.types[0].name,maxlength:30,required:true}),zahlE=zahl(1,1,32-rig.fixtures.length),adr=zahl(1,1,512),w=wledFelder({});
+  const laenge=()=>vonTyp(t).wled?0:vonTyp(t).modes[m.value].channels.length,vorschlag=()=>{adr.value=frei(laenge()*(+zahlE.value||1))};
+  const dmx=h('div',{},feld('Modus, wie am Gerät eingestellt',m),h('div',{class:'zwei'},feld('Anzahl',zahlE),feld('Erste DMX-Adresse',adr)),h('p',{class:'leise'},'Bei mehreren folgen die Adressen direkt aufeinander. Stelle sie genauso an den Lampen ein.'));
+  const passe=()=>{const x=!!vonTyp(t).wled;dmx.hidden=x;w.e.hidden=!x;w.host.required=x};
+  t.onchange=()=>{fuelle();name.value=vonTyp(t).name;passe();vorschlag()};m.onchange=zahlE.onchange=vorschlag;passe();vorschlag();
+  dialog('Fixture hinzufügen',[feld('Fixture Type',t),dmx,w.e,feld('Name',name)],
+    async fehl=>{const n=kopie(rig),x=!!vonTyp(t).wled,z=x?1:+zahlE.value;let id=Math.max(0,...n.fixtures.map(x=>x.id));
+      for(let i=0;i<z;i++){const g={id:++id,name:name.value.trim()+(z>1?' '+(i+1):''),type:t.value};n.fixtures.push(x?{...g,host:w.host.value.trim(),leds:+w.leds.value}:{...g,mode:+m.value,address:+adr.value+i*laenge()})}return speichere(n,fehl)})}
+const komma=(v,min,max)=>h('input',{type:'number',value:v,min,max,step:.1,required:true,inputmode:'decimal'});
 function fixture(f){
-  const{t,m,fuelle}=typwahl(f),name=h('input',{value:f.name,maxlength:30,required:true}),adr=zahl(f.address,1,512);
-  const pi=h('input',{type:'checkbox',checked:!!f.panInvert}),ti=h('input',{type:'checkbox',checked:!!f.tiltInvert}),po=zahl(f.panOffset||0,-540,540),to=zahl(f.tiltOffset||0,-540,540);
-  const kopf=h('div',{},h('h3',{},'Einbaulage'),h('p',{class:'leise'},'Ziel: Pan 0° zeigt nach vorne, Tilt 0° senkrecht nach oben.'),
+  const{t,m,fuelle}=typwahl(f),name=h('input',{value:f.name,maxlength:30,required:true}),adr=zahl(f.address||1,1,512),w=wledFelder(f),p=platz(f);
+  const pi=h('input',{type:'checkbox',checked:!!f.panInvert}),ti=h('input',{type:'checkbox',checked:!!f.tiltInvert}),po=zahl(f.panOffset||0,-540,540),to=zahl(f.tiltOffset||0,-540,540),ha=h('input',{type:'checkbox',checked:!!f.hanging});
+  const xyz=[komma(p[0],-10,10),komma(p[1],0,10),komma(p[2],-10,10)],dmx=h('div',{class:'zwei'},feld('Modus',m),feld('DMX-Adresse',adr));
+  const lagek=h('div',{},h('h3',{},'Ausrichtung'),h('p',{class:'leise'},'Ziel: Pan 0° zeigt nach vorne, Tilt 0° senkrecht nach oben.'),
     h('div',{class:'zwei'},feld('Pan verschieben (Grad)',po),feld('Tilt verschieben (Grad)',to),h('label',{class:'haken'},pi,'Pan umkehren'),h('label',{class:'haken'},ti,'Tilt umkehren')));
-  const passe=()=>{const c=rig.types.find(x=>x.id===t.value).modes[m.value].channels;kopf.hidden=!c.some(x=>x.f==='pan'||x.f==='tilt')};
+  const passe=()=>{const x=vonTyp(t);dmx.hidden=!!x.wled;w.e.hidden=!x.wled;w.host.required=!!x.wled;lagek.hidden=!!x.wled||!x.modes[m.value].channels.some(c=>c.f==='pan'||c.f==='tilt')};
   t.onchange=()=>{fuelle();passe()};m.onchange=passe;passe();
-  dialog(f.name,[feld('Name',name),feld('Fixture Type',t),h('div',{class:'zwei'},feld('Modus',m),feld('DMX-Adresse',adr)),kopf],
-    async fehl=>{const n=kopie(rig),x=n.fixtures.find(y=>y.id===f.id);Object.assign(x,{name:name.value.trim(),type:t.value,mode:+m.value,address:+adr.value,panInvert:pi.checked,tiltInvert:ti.checked,panOffset:+po.value,tiltOffset:+to.value});return speichere(n,fehl)},
+  dialog(f.name,[feld('Name',name),feld('Fixture Type',t),dmx,w.e,lagek,
+      h('details',{},h('summary',{},'Platz in der 3D-Ansicht'),h('div',{class:'drei'},feld('Rechts (m)',xyz[0]),feld('Höhe (m)',xyz[1]),feld('Nach vorne (m)',xyz[2])),h('label',{class:'haken'},ha,'Hängt kopfüber'))],
+    async fehl=>{const n=kopie(rig),x=n.fixtures.find(y=>y.id===f.id),o=xyz.map(e=>+e.value);Object.assign(x,{name:name.value.trim(),type:t.value});
+      if(vonTyp(t).wled)Object.assign(x,{host:w.host.value.trim(),leds:+w.leds.value});else Object.assign(x,{mode:+m.value,address:+adr.value,panInvert:pi.checked,tiltInvert:ti.checked,panOffset:+po.value,tiltOffset:+to.value});
+      if(o.some((v,i)=>v!==p[i]))x.pos=o;x.hanging=ha.checked;return speichere(n,fehl)},
     fehl=>h('button',{type:'button',class:'weg',onclick:async()=>{const n=kopie(rig);n.fixtures=n.fixtures.filter(y=>y.id!==f.id);wahl.delete(f.id);if(await speichere(n,fehl))$('#dlg').close()}},'Entfernen'))}
 
 // ---------- Fixture Types ----------
 function types(){return h('section',{class:'karte'},[h('div',{class:'titel'},h('h2',{},'Fixture Types'),h('button',{class:'haupt',onclick:neuerTyp},'Neu')),
   h('p',{class:'leise'},'Vorlagen für Lampenmodelle. Sie sagen, welcher DMX-Kanal was macht.'),
-  h('ul',{class:'liste'},rig.types.map(t=>{const n=rig.fixtures.filter(f=>f.type===t.id).length;return h('li',{},h('div',{},h('div',{},t.name),h('div',{class:'leise'},t.modes.map(m=>m.channels.length).join(' oder ')+' Kanäle · '+(n?n+' im Patch':'nicht benutzt'))),
+  h('ul',{class:'liste'},rig.types.map(t=>{const n=rig.fixtures.filter(f=>f.type===t.id).length;return h('li',{},h('div',{},h('div',{},t.name),h('div',{class:'leise'},(t.wled?'WLAN':t.modes.map(m=>m.channels.length).join(' oder ')+(t.modes.some(m=>m.channels.length>1)?' Kanäle':' Kanal'))+' · '+(n?n+' im Patch':'nicht benutzt'))),
     h('button',{class:'klein',onclick:()=>typBearbeiten(t,false)},'Ändern'))}))])}
 function neuerTyp(){
   const s=h('select',{},VORLAGEN.map((v,i)=>h('option',{value:'v'+i},v[0])),rig.types.map((t,i)=>h('option',{value:'t'+i},'Kopie von '+t.name)));
   dialog('Neuer Fixture Type',[feld('Womit anfangen?',s),h('p',{class:'leise'},'Danach kannst du alles anpassen.')],async()=>{
     const i=+s.value.slice(1);let t;
-    if(s.value[0]==='t'){t=kopie(rig.types[i]);t.name+=' Kopie'}else{const v=VORLAGEN[i];t={name:'',role:v[1],modes:[{name:'',channels:ch(v[2])}]};if(v[1]==='mover'){t.pan=540;t.tilt=180}}
+    if(s.value[0]==='t'){t=kopie(rig.types[i]);t.name+=' Kopie'}else{const v=VORLAGEN[i];t=v[2]?{name:'',role:v[1],modes:[{name:'',channels:ch(v[2])}]}:{name:'WLED-Streifen',role:v[1],wled:true};if(v[1]==='mover'){t.pan=540;t.tilt=180}}
     t.id="t"+Date.now().toString(36);typBearbeiten(t,true);return false})}
 function typBearbeiten(orig,neu){
-  const t=kopie(orig),benutzt=rig.fixtures.filter(f=>f.type===t.id),umzug=t.modes.map((_,i)=>i);
+  const t=kopie(orig),benutzt=rig.fixtures.filter(f=>f.type===t.id);if(t.wled)t.modes=[];const umzug=t.modes.map((_,i)=>i);
   const name=h('input',{value:t.name,maxlength:40,required:true,placeholder:'Hersteller und Modell'}),rolle=h('select',{},Object.entries(ROLLE).map(([k,v])=>h('option',{value:k,selected:k===t.role},v)));
   const pan=zahl(t.pan||0,0,1080),tilt=zahl(t.tilt||0,0,1080),bereich=h('div',{class:'zwei'},feld('Pan-Bereich gesamt (Grad)',pan),feld('Tilt-Bereich gesamt (Grad)',tilt)),box=h('div');
   const byte=(c,k,d,l)=>{const e=zahl(c[k]??d,0,255);e.setAttribute('aria-label',l);e.oninput=()=>{c[k]=+e.value};return e};
   const mal=()=>{bereich.hidden=!t.modes.some(m=>m.channels.some(c=>c.f==='pan'||c.f==='tilt'));
-    box.replaceChildren(...t.modes.map((m,mi)=>h('section',{},h('h3',{},'Modus '+(mi+1)+', '+m.channels.length+' Kanäle'),
+    box.replaceChildren(...[...t.modes.map((m,mi)=>h('section',{},h('h3',{},'Modus '+(mi+1)+', '+m.channels.length+' Kanäle'),
       feld('Name des Modus',h('input',{value:m.name||'',maxlength:30,placeholder:'wie am Gerät',oninput:e=>{m.name=e.target.value}})),
       h('div',{class:'ch kopfz'},h('span',{},'Nr.'),h('span',{},'Funktion'),h('span',{},'Aus'),h('span',{},'Von'),h('span',{},'Bis')),
       m.channels.map((c,i)=>{const fest=c.f==='fixed'||c.f==='speed',lagek=/^(pan|tilt)/.test(c.f);return h('div',{class:'ch'},h('span',{},i+1),
@@ -299,12 +324,12 @@ function typBearbeiten(orig,neu){
         h('button',{type:'button',class:'klein weg',disabled:m.channels.length<2,'aria-label':'Kanal '+(i+1)+' löschen',onclick:()=>{m.channels.splice(i,1);mal()}},'×'))}),
       h('div',{class:'reihe'},h('button',{type:'button',class:'klein',disabled:m.channels.length>=32,onclick:()=>{m.channels.push({f:'fixed'});mal()}},'Kanal anhängen'),
         t.modes.length>1&&h('button',{type:'button',class:'klein weg',disabled:benutzt.some(f=>umzug[mi]===(f.mode||0)),onclick:()=>{t.modes.splice(mi,1);umzug.splice(mi,1);mal()}},'Modus löschen')))),
-      h('p',{},h('button',{type:'button',class:'klein',disabled:t.modes.length>=8,onclick:()=>{t.modes.push(kopie(t.modes[t.modes.length-1]));t.modes[t.modes.length-1].name='';umzug.push(-1);mal()}},'Weiteren Modus anlegen')))};
+      !t.wled&&h('p',{},h('button',{type:'button',class:'klein',disabled:t.modes.length>=8,onclick:()=>{t.modes.push(kopie(t.modes[t.modes.length-1]));t.modes[t.modes.length-1].name='';umzug.push(-1);mal()}},'Weiteren Modus anlegen'))].filter(Boolean))};
   mal();
   dialog(neu?'Neuer Fixture Type':t.name,[feld('Name',name),feld('Rolle in der Show',rolle),bereich,box,
-    h('p',{class:'leise'},'„Aus“ ist der Wert, wenn die Funktion nicht benutzt wird. „Von“ und „Bis“ stehen in der Anleitung, zum Beispiel Strobe von 10 bis 255.')],
-    async fehl=>{t.name=name.value.trim();t.role=rolle.value;t.pan=+pan.value;t.tilt=+tilt.value;for(const m of t.modes)if(!(m.name||'').trim())m.name=m.channels.length+' Kanäle';
-      const n=kopie(rig);if(neu)n.types.push(t);else{n.types=n.types.map(x=>x.id===t.id?t:x);for(const f of n.fixtures)if(f.type===t.id)f.mode=umzug.indexOf(f.mode||0)}return speichere(n,fehl)},
+    !t.wled&&h('p',{class:'leise'},'„Aus“ ist der Wert, wenn die Funktion nicht benutzt wird. „Von“ und „Bis“ stehen in der Anleitung, zum Beispiel Strobe von 10 bis 255.')],
+    async fehl=>{if(t.wled)delete t.modes;t.name=name.value.trim();t.role=rolle.value;t.pan=+pan.value;t.tilt=+tilt.value;for(const m of t.modes||[])if(!(m.name||'').trim())m.name=m.channels.length+' Kanäle';
+      const n=kopie(rig);if(neu)n.types.push(t);else{n.types=n.types.map(x=>x.id===t.id?t:x);for(const f of n.fixtures)if(f.type===t.id&&!t.wled)f.mode=umzug.indexOf(f.mode||0)}return speichere(n,fehl)},
     neu?null:fehl=>h('button',{type:'button',class:'weg',disabled:!!benutzt.length,title:benutzt.length?'Wird im Patch benutzt':null,onclick:async()=>{const n=kopie(rig);n.types=n.types.filter(x=>x.id!==t.id);if(await speichere(n,fehl))$('#dlg').close()}},'Löschen'));
   $('#dlg').scrollTop=0}
 
