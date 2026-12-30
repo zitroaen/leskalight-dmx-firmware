@@ -1,0 +1,64 @@
+#include "../leskalight/show.h"
+#include "../leskalight/standard_rig.h"
+#include "../leskalight/standard_show.h"
+#include <map>
+#include <set>
+#include <string>
+int fehler = 0;
+#define SOLL(x) do { if (!(x)) { printf("FEHLER Zeile %d: %s\n", __LINE__, #x); fehler++; } } while (0)
+Rig rig; char m[200];
+bool lies(const std::string &t) { JsonDocument d; if (deserializeJson(d, t)) { snprintf(m, sizeof m, "JSON"); return false; } ShowDaten *s = new ShowDaten(); bool r = ShowLeser(m, sizeof m).lies(d, *s); delete s; return r; }
+std::string ersetze(std::string t, const std::string &a, const std::string &b) { size_t p = t.find(a); SOLL(p != std::string::npos); if (p != std::string::npos) t.replace(p, a.size(), b); return t; }
+
+int main() {
+  JsonDocument d; SOLL(!deserializeJson(d, STANDARD_RIG)); SOLL(liesRig(d, rig, m, sizeof m));
+  static ShowDaten s; JsonDocument j; SOLL(!deserializeJson(j, STANDARD_SHOW));
+  if (!ShowLeser(m, sizeof m).lies(j, s)) { printf("Show: %s\n", m); return 1; }
+  printf("%d Cues, %d Paletten, ShowDaten %u Bytes, Rig %u Bytes\n", s.cues, s.paletten, (unsigned)sizeof s, (unsigned)sizeof rig);
+  std::set<int> benutzt; for (int t = 0; t < TEILE; t++) for (int i = 0; i < s.teilN[t]; i++) benutzt.insert(s.teil[t][i]);
+  SOLL((int)benutzt.size() == s.cues);
+
+  // Zehn Minuten Automatik: Grenzen, Motortempo, Abwechslung, Wechsel auf dem Takt
+  for (int lauf = 0; lauf < 6; lauf++) {
+    float bpm = lauf == 0 ? 90 : lauf == 1 ? 165 : 124; Automatik a; a.starte(&s, 77 + lauf);
+    a.wahl.energie = lauf == 3 ? E_RUHIG : lauf == 4 ? E_VOLL : E_AUTO; if (lauf == 5) a.wahl.wechsel = 0;
+    std::map<int, int> oft; int wechsel = 0, vorher = -1, dunkel = 0, bilder = 0; float maxP = 0, maxT = 0, vp = 0, vt = 0; double summe = 0;
+    int blitze = 0, blitzeMax = 0; float vd = 0; double sekunde = 0;
+    for (int i = 0; i < 40 * 600; i++) {
+      double t = i / 40., b = t * bpm / 60; int phrase = (int)(b / 64) % 5; Teil q = phrase == 0 ? T_RUHIG : phrase == 3 ? T_AUFBAU : phrase == 4 ? T_DROP : T_GROOVE;
+      static Teil alt = T_RUHIG; bool drop = q == T_DROP && alt != T_DROP; alt = q;
+      float e = q == T_RUHIG ? 0.25f : q == T_DROP ? 0.95f : 0.6f;
+      a.schritt(b, bpm, q, drop, e, e, e);
+      bool neu = a.cue != vorher;
+      if (neu) { wechsel++; oft[a.cue]++; if (vorher >= 0 && !drop) SOLL(b - floor(b / 4) * 4 < 0.1); vorher = a.cue; }
+      float hell = 0;
+      for (int f = 0; f < rig.anzahl; f++) {
+        Zustand z = a.lampe(rig.f[f], f < 4 ? f : 0, f < 4 ? 4 : 1);
+        for (float x : {z.dim, z.r, z.g, z.b, z.uv, z.rot}) SOLL(x >= 0 && x <= 1.0001f);
+        SOLL(fabsf(z.pan) <= 270 && fabsf(z.tilt) <= 85.1f);
+        hell = fmaxf(hell, z.dim * fmaxf(z.r, fmaxf(z.g, z.b))); summe += z.dim;
+        if (f == 0) {
+          if (i && !neu && b - floor(b / 32) * 32 > 6) { maxP = fmaxf(maxP, fabsf(z.pan - vp) * 40); maxT = fmaxf(maxT, fabsf(z.tilt - vt) * 40); }
+          vp = z.pan; vt = z.tilt; if (z.dim > 0.6f && vd < 0.1f) blitze++; vd = z.dim;
+        }
+      }
+      if (t - sekunde >= 1) { if (blitze > blitzeMax) blitzeMax = blitze; blitze = 0; sekunde = t; }
+      bilder++; if (hell < 0.05f) dunkel++;
+    }
+    printf("Lauf %d: %3.0f BPM, %d Wechsel, %d verschiedene Cues, dunkel %.1f %%, Helligkeit im Mittel %.2f, schnellstes Pan %.0f und Tilt %.0f Grad/s, hoechstens %d Blitze/s\n",
+           lauf, bpm, wechsel, (int)oft.size(), 100. * dunkel / bilder, summe / bilder / 5, maxP, maxT, blitzeMax);
+    SOLL(maxP < 300 && maxT < 240); SOLL(blitzeMax <= 5); SOLL(100. * dunkel / bilder < 6);
+    if (lauf == 5) SOLL(wechsel == 1); else SOLL(wechsel > 25 && oft.size() > (lauf == 3 ? 9u : 16u));
+  }
+  // Von Hand gewaehlter Cue und Palette
+  Automatik a; a.starte(&s, 5); a.wahl.wechsel = 0; a.wahl.palette = 2; a.schritt(0, 120, T_GROOVE, false, .5f, .5f, .5f); a.waehleCue(7); a.schritt(0.05, 120, T_GROOVE, false, .5f, .5f, .5f);
+  SOLL(a.cue == 7 && a.palette == 2); a.waehleCue(99); a.schritt(0.1, 120, T_GROOVE, false, .5f, .5f, .5f); SOLL(a.cue == 7);
+  a.naechster(); for (int i = 0; i < 60; i++) a.schritt(0.1 + i * 0.05, 120, T_GROOVE, false, .5f, .5f, .5f); SOLL(a.cue != 7);
+
+  // Fehlerhafte Shows
+  const std::string g = STANDARD_SHOW;
+  SOLL(!lies("{}")); SOLL(!lies(ersetze(g, "\"Welle\",\"Kreise\"", "\"Gibtsnicht\",\"Kreise\""))); SOLL(!lies(ersetze(g, "#0020ff", "blau")));
+  SOLL(!lies(ersetze(g, "\"effect\":\"wave\"", "\"effect\":\"laser\""))); SOLL(!lies(ersetze(g, "\"rate\":32", "\"rate\":0"))); SOLL(!lies(ersetze(g, "\"from\":\"energy\"", "\"from\":\"mond\"")));
+  puts(fehler ? "nicht bestanden" : "alles bestanden");
+  return fehler;
+}

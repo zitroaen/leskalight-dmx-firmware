@@ -23,8 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test der Update-Beschreibung
-        run: g++ -Wall -Wextra -Werror -o /tmp/t test/manifest_test.cpp && /tmp/t
+      - name: Tests (Update, Rig, Takterkennung, Show)
+        run: for t in manifest rig takt show; do g++ -O2 -Wall -Wextra -o /tmp/t test/${t}_test.cpp && /tmp/t || exit 1; done
 
       - uses: arduino/setup-arduino-cli@v2
 
@@ -41,7 +41,7 @@ jobs:
 
       - name: Version setzen
         run: |
-          VERSION="0.2.${{ github.run_number }}"
+          VERSION="0.3.${{ github.run_number }}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           printf '#pragma once\n#define FW_BUILD %s\n#define FW_VERSION "%s"\n' "${{ github.run_number }}" "$VERSION" > leskalight/version.h
 

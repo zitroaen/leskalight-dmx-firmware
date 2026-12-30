@@ -1,10 +1,12 @@
-// WLAN mit Einrichtung per Handy und eine kleine Statusseite. Die Zugangsdaten liegen nur im Geraet.
+// WLAN mit Einrichtung per Handy, Weboberflaeche und ihre Schnittstelle. Die Zugangsdaten liegen nur im Geraet.
 #pragma once
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include "api.h"
+#include "seite.h"
 #include "update.h"
 
 const char *const EINRICHTUNG_NAME = "LeskaLight-Einrichtung";
@@ -34,17 +36,38 @@ void seite(const String &inhalt) {
     "<h1>LeskaLight DMX</h1>" + inhalt + "</html>");
 }
 
+bool imEinrichtungsnetz() { return einrichtung && web.client().localIP() == WiFi.softAPIP(); }
+
+void zeigeOberflaeche() { web.sendHeader("Cache-Control", "no-cache"); web.send_P(200, "text/html; charset=utf-8", OBERFLAECHE); }
+
 void zeigeStart() {
-  if (einrichtung && web.client().localIP() == WiFi.softAPIP()) {
-    seite("<p>Wähle dein WLAN. Danach startet das Gerät neu.</p><form method=post action=/wlan>"
-          "<label>WLAN-Name<input name=n list=l maxlength=32 required autocapitalize=none></label><datalist id=l>" + wlanListe + "</datalist>"
-          "<label>Passwort<input name=p type=password maxlength=63></label><button>Speichern</button></form>");
-    return;
-  }
-  String s = "<dl><dt>Version</dt><dd>" FW_VERSION "</dd><dt>Update</dt><dd>" + html(updateStatus) + "</dd>";
-  if (updateVerfuegbar()) s += "<dt>Installieren</dt><dd>Pin 14 kurz mit GND verbinden</dd>";
-  s += "<dt>WLAN</dt><dd>" + html(WiFi.SSID()) + ", " + String(WiFi.RSSI()) + " dBm</dd><dt>Läuft seit</dt><dd>" + String(millis() / 60000) + " Minuten</dd></dl>";
-  seite(s);
+  if (!imEinrichtungsnetz()) { zeigeOberflaeche(); return; }
+  seite("<p>Wähle dein WLAN. Danach startet das Gerät neu.</p><form method=post action=/wlan>"
+        "<label>WLAN-Name<input name=n list=l maxlength=32 required autocapitalize=none></label><datalist id=l>" + wlanListe + "</datalist>"
+        "<label>Passwort<input name=p type=password maxlength=63></label><button>Speichern</button></form>"
+        "<p><a href=/licht>Ohne WLAN weiter zur Lichtsteuerung</a></p>");
+}
+
+void antworte(int code, const String &json) { web.sendHeader("Cache-Control", "no-store"); web.send(code, "application/json", json); }
+
+// Aenderungen nur von unserer eigenen Seite: Den Zusatz im Kopf duerfen fremde Webseiten nicht mitschicken.
+void aendere(String (*wohin)(const String &)) {
+  if (!web.hasHeader("X-LeskaLight")) { antworte(403, "{\"error\":\"Nicht erlaubt\"}"); return; }
+  String meldung = wohin(web.arg("plain"));
+  if (meldung.length() == 0) { antworte(200, "{}"); return; }
+  JsonDocument d; d["error"] = meldung;
+  String s; serializeJson(d, s); antworte(400, s);
+}
+
+void sendeLive() { JsonDocument d; liveNach(d.to<JsonObject>()); String s; serializeJson(d, s); antworte(200, s); }
+void sendeShow() { JsonDocument d; showNach(d.to<JsonObject>()); String s; serializeJson(d, s); antworte(200, s); }
+
+void sendeStatus() {
+  JsonDocument d;
+  d["version"] = FW_VERSION; d["update"] = updateStatus; d["updateReady"] = updateVerfuegbar();
+  d["wifi"] = online() ? WiFi.SSID() : String(); d["rssi"] = online() ? WiFi.RSSI() : 0; d["ip"] = WiFi.localIP().toString();
+  d["uptime"] = millis() / 1000; d["packets"] = (uint32_t)pakete; d["heap"] = ESP.getFreeHeap();
+  String s; serializeJson(d, s); antworte(200, s);
 }
 
 void speichereWlan(const String &n, const String &p) {
@@ -53,7 +76,7 @@ void speichereWlan(const String &n, const String &p) {
 }
 
 void nimmWlan() {
-  if (!einrichtung || web.client().localIP() != WiFi.softAPIP()) { web.send(403, "text/plain", "Nur im Einrichtungs-WLAN"); return; }
+  if (!imEinrichtungsnetz()) { web.send(403, "text/plain", "Nur im Einrichtungs-WLAN"); return; }
   String n = web.arg("n"), p = web.arg("p");
   if (n.length() == 0 || n.length() > 32 || (p.length() > 0 && p.length() < 8) || p.length() > 63) {
     seite("<p>Das Passwort muss 8 bis 63 Zeichen lang sein.</p><p><a href=/>Zurück</a></p>"); return;
@@ -90,7 +113,16 @@ void starteNetz() {
   if (wlanName.length()) { Serial.printf("WLAN: verbinde mit \"%s\"\n", wlanName.c_str()); WiFi.begin(wlanName.c_str(), wlanPasswort.c_str()); }
   else starteEinrichtung();
   web.on("/", HTTP_GET, zeigeStart);
+  web.on("/licht", HTTP_GET, zeigeOberflaeche);
   web.on("/wlan", HTTP_POST, nimmWlan);
+  web.on("/api/rig", HTTP_GET, []() { antworte(200, rigText()); });
+  web.on("/api/rig", HTTP_POST, []() { aendere(speichereRig); });
+  web.on("/api/status", HTTP_GET, sendeStatus);
+  web.on("/api/show", HTTP_GET, sendeShow);
+  web.on("/api/live", HTTP_GET, sendeLive);
+  web.on("/api/live", HTTP_POST, []() { aendere(live); });
+  static const char *KOPF[] = {"X-LeskaLight"};
+  web.collectHeaders(KOPF, 1);
   web.onNotFound([]() { web.sendHeader("Location", einrichtung ? "http://192.168.4.1/" : "/"); web.send(302, "text/plain", ""); });
   web.begin();
 }

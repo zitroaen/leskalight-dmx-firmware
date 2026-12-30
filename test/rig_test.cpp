@@ -1,0 +1,63 @@
+#include "../leskalight/rig.h"
+#include "../leskalight/standard_rig.h"
+#include <string>
+int fehler = 0;
+#define SOLL(x) do { if (!(x)) { printf("FEHLER Zeile %d: %s\n", __LINE__, #x); fehler++; } } while (0)
+
+Rig rig; char meldung[160];
+bool lies(const std::string &t) { JsonDocument d; if (deserializeJson(d, t)) return false; return liesRig(d, rig, meldung, sizeof meldung); }
+std::string ersetze(std::string t, const std::string &a, const std::string &b) { size_t p = t.find(a); SOLL(p != std::string::npos); if (p != std::string::npos) t.replace(p, a.size(), b); return t; }
+
+int main() {
+  const std::string s = STANDARD_RIG;
+  SOLL(lies(s)); SOLL(rig.anzahl == 5);
+  uint8_t d[513];
+
+  // Kopf 1: rot, halbe Helligkeit, nach vorne, senkrecht
+  memset(d, 77, sizeof d); d[0] = 0;
+  Zustand z; z.r = 1; z.dim = 0.5f;
+  rechne(rig.f[0], z, d);
+  const uint8_t kopf[11] = {128, 0, 128, 0, 0, 128, 0, 255, 0, 0, 0};
+  SOLL(!memcmp(d + 113, kopf, 11)); SOLL(d[112] == 77); SOLL(d[124] == 77);
+  // Weiss kommt aus der weissen LED
+  z.g = z.b = 1; z.dim = 1; rechne(rig.f[0], z, d);
+  SOLL(d[118] == 255 && d[120] == 0 && d[121] == 0 && d[122] == 0 && d[123] == 255);
+  // Winkel: 135 von 540 Grad = 0,75, umgekehrt 0,25, Versatz, Anschlag
+  z.pan = 135; rechne(rig.f[0], z, d); SOLL(d[113] == 191);
+  rig.f[0].panUmkehr = true; rechne(rig.f[0], z, d); SOLL(d[113] == 64 || d[113] == 63);
+  rig.f[0].panVersatz = 135; rechne(rig.f[0], z, d); SOLL(d[113] == 128);
+  z.tilt = 500; rechne(rig.f[0], z, d); SOLL(d[115] == 255 && d[116] == 255);
+  // Dunkel heisst wirklich dunkel, auch ohne Strobe
+  z.dim = 0; z.strobe = 1; rechne(rig.f[0], z, d); SOLL(d[118] == 0 && d[119] == 0 && d[123] == 0);
+
+  // Dome: kein Dimmer-Kanal, Bernstein und UV, Strobe ab 10, Motor ab 128
+  Zustand e; e.r = 1; e.g = 0.5f; e.dim = 1; rechne(rig.f[4], e, d);
+  const uint8_t dome1[9] = {0, 0, 0, 0, 255, 0, 0, 0, 0}; SOLL(!memcmp(d + 157, dome1, 9));
+  e = Zustand(); e.uv = 1; e.dim = 0.5f; e.strobe = 0.001f; e.rot = 0.001f; rechne(rig.f[4], e, d);
+  const uint8_t dome2[9] = {0, 0, 0, 0, 0, 128, 10, 128, 0}; SOLL(!memcmp(d + 157, dome2, 9));
+  e.strobe = e.rot = 5; rechne(rig.f[4], e, d); SOLL(d[163] == 255 && d[164] == 255);
+
+  // Fehlerhafte Dateien
+  SOLL(!lies("{}")); SOLL(!lies("[]")); SOLL(!lies("{\"format\":2,\"types\":[],\"fixtures\":[]}"));
+  SOLL(lies("{\"format\":1,\"types\":[],\"fixtures\":[]}")); SOLL(rig.anzahl == 0);
+  SOLL(!lies(ersetze(s, "\"address\":157", "\"address\":505"))); SOLL(strstr(meldung, "504"));
+  SOLL(lies(ersetze(s, "\"address\":157", "\"address\":504")));
+  SOLL(!lies(ersetze(s, "\"address\":157", "\"address\":0")));
+  SOLL(!lies(ersetze(s, "\"id\":2", "\"id\":1")));
+  SOLL(!lies(ersetze(s, "\"f\":\"uv\"", "\"f\":\"laser\"")));
+  SOLL(!lies(ersetze(s, "\"min\":128", "\"min\":300")));
+  SOLL(!lies(ersetze(s, "\"mode\":0", "\"mode\":2")));
+  SOLL(!lies(ersetze(s, "\"type\":\"mover-rgbw\"", "\"type\":\"weg\"")));
+  SOLL(!lies(ersetze(s, "\"id\":\"diamond-dome-2\"", "\"id\":\"mover-rgbw\"")));
+  std::string viele = "{\"format\":1,\"types\":[{\"id\":\"a\",\"name\":\"a\",\"modes\":[{\"channels\":[";
+  for (int i = 0; i < 33; i++) viele += i ? ",{\"f\":\"red\"}" : "{\"f\":\"red\"}";
+  SOLL(!lies(viele + "]}]}],\"fixtures\":[]}"));
+
+  // Live-Anweisung: nur genannte Felder aendern sich, Unsinn wird begrenzt oder ignoriert
+  JsonDocument j; Zustand l; l.r = 0.3f; l.b = 0.2f;
+  deserializeJson(j, "{\"dim\":7,\"b\":\"rot\",\"pan\":-20}"); nimmZustand(j.as<JsonObjectConst>(), l);
+  SOLL(l.dim == 1 && l.r == 0.3f && l.b == 0.2f && l.pan == -20);
+
+  puts(fehler ? "nicht bestanden" : "alles bestanden");
+  return fehler;
+}
