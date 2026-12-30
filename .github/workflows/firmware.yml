@@ -1,0 +1,64 @@
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ["leskalight/**", ".github/workflows/firmware.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firmware-${{ github.ref }}
+
+env:
+  ESP32_CORE: "3.0.7"
+
+jobs:
+  bauen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test der Update-Beschreibung
+        run: g++ -Wall -Wextra -Werror -o /tmp/t test/manifest_test.cpp && /tmp/t
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino-esp32-${{ env.ESP32_CORE }}
+
+      - name: Werkzeuge installieren
+        run: |
+          arduino-cli config init --overwrite --additional-urls "https://github.com/espressif/arduino-esp32/releases/download/${ESP32_CORE}/package_esp32_index.json"
+          arduino-cli core update-index
+          arduino-cli core install "esp32:esp32@${ESP32_CORE}"
+
+      - name: Version setzen
+        run: |
+          VERSION="0.2.${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          printf '#pragma once\n#define FW_BUILD %s\n#define FW_VERSION "%s"\n' "${{ github.run_number }}" "$VERSION" > leskalight/version.h
+
+      - name: Bauen
+        run: arduino-cli compile --fqbn esp32:esp32:lolin32 --warnings all --build-property upload.maximum_size=1966080 --output-dir build leskalight
+
+      - name: Dateien vorbereiten
+        run: |
+          mkdir -p out
+          cp build/leskalight.ino.bin out/leskalight-lolin32.bin
+          cp build/leskalight.ino.merged.bin out/leskalight-lolin32-komplett.bin
+          jq -n --arg v "$VERSION" --argjson b "${{ github.run_number }}" \
+            --arg s "$(sha256sum out/leskalight-lolin32.bin | cut -d' ' -f1)" \
+            '{version:$v, build:$b, sha256:$s}' > out/lolin32.json
+          cat out/lolin32.json; ls -l out
+
+      - name: Veröffentlichen
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "Version $VERSION" --notes "$(git log -1 --format=%B)" --latest
