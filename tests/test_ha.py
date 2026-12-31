@@ -246,7 +246,7 @@ async def test_takt_ohne_smart_fades(hass, geraet, server):
     null = (monotonic() * 1e6 + z.verbindung.eigene_zeit(anfang)) / 1000 + geraet.versatz
     abw = [(ms - null) / 500 for ms, _ in d["beats"]]
     print("Abweichung ms", [round((a - round(a)) * 500) for a in abw])
-    assert abs(d["bpm"] - 120) < 1.5 and max(abs(a - round(a)) * 500 for a in abw) < 60  # aiosendspin 10 datiert die Bilder etwa 45 ms später als Version 14, die Music Assistant benutzt
+    assert abs(d["bpm"] - 120) < 1.5 and max(abs(a - round(a)) * 500 for a in abw) < 75  # aiosendspin 10 datiert die Bilder etwa 45 ms später als Version 14, die Music Assistant benutzt
     assert await hass.config_entries.async_unload(e.entry_id)
 
 

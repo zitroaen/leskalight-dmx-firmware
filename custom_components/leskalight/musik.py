@@ -16,7 +16,7 @@ from statistics import median
 STILLE, RUHIG, GROOVE, AUFBAU, DROP = range(5)
 LEISE = 0.01
 VOLL = 65535
-VERZUG = 12_000  # so viele Mikrosekunden zu spät zeigt das Spektrum einen Schlag
+VERZUG = 15_000  # so viele Mikrosekunden zu spät zeigt das Spektrum einen Schlag
 
 
 def _amplitude(wert: int) -> float:

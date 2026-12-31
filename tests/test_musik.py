@@ -78,8 +78,8 @@ def test_ki_antwort():
 def test_takt_aus_dem_spektrum():
     """Ohne Schläge von Music Assistant: Tempo und Lage selbst finden, auch nach einem Wechsel. Ton kommt 5 s voraus."""
     p = Fahrplan()
-    for i in range(50 * 60):
-        t = i / 50
+    for i in range(40 * 60):
+        t = i / 40
         bpm, start = (124, 0.3) if t < 30 else (98, 30.2)
         ph = ((t - start) * bpm / 60) % 1 * 60 / bpm
         halb = ph % (30 / bpm)
@@ -96,5 +96,5 @@ def test_takt_aus_dem_spektrum():
     # Kein klarer Takt: lieber nichts melden
     k = Taktsuche()
     for i in range(500):
-        k.nimm(i * 20_000 + 1, [0.1] * 16)
-    assert k.ausschnitt(9_000_000, 18) == []
+        k.nimm(i * 25_000 + 1, [0.1] * 16)
+    assert k.ausschnitt(12_000_000, 18) == []
