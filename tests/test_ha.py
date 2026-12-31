@@ -244,6 +244,7 @@ async def test_folgen_titel_songtext(hass, geraet, server, monkeypatch):
         return SimpleNamespace(player_id=i, name=name, available=True, enabled=True, type="player", playback_state="idle", synced_to=None, active_group=None, group_members=[], current_media=None, elapsed_time=None, elapsed_time_last_updated=None) if not mehr else SimpleNamespace(**(spieler(i, name).__dict__ | mehr))
 
     media = SimpleNamespace(title="Wildfire", artist="Band", uri="library://track/1", source_id="q", palette=SimpleNamespace(primary=(200, 40, 40), accent=(40, 40, 200), background_dark=None), elapsed_time=19.0, elapsed_time_last_updated=time.time())
+    fernseher = spieler("tv", "Giebel", playback_state="playing", current_media=SimpleNamespace(**(media.__dict__ | {"title": "TV", "source_id": "TV"})))
     kueche, wohnen, ich = spieler("k", "Küche"), spieler("w", "Wohnzimmer", playback_state="playing", current_media=media), spieler(z.verbindung.client_id, "LeskaLight", type="light")
     gruppen = []
 
@@ -257,7 +258,7 @@ async def test_folgen_titel_songtext(hass, geraet, server, monkeypatch):
     async def text(_):
         return None, "[00:20.00]we are on fire\n"
 
-    mass = SimpleNamespace(players=Players([kueche, wohnen, ich]), player_queues=SimpleNamespace(get=lambda i: SimpleNamespace(current_item=SimpleNamespace(media_item="t"))), metadata=SimpleNamespace(get_track_lyrics=text))
+    mass = SimpleNamespace(players=Players([fernseher, kueche, wohnen, ich]), player_queues=SimpleNamespace(get=lambda i: SimpleNamespace(current_item=SimpleNamespace(media_item="t")) if i == "q" else None), metadata=SimpleNamespace(get_track_lyrics=text))
     monkeypatch.setattr(type(z), "mass", property(lambda s: mass))
     await bis(lambda: any("track" in b for b in geraet.befehle))
     assert z.folgt == "w" and gruppen[0] == (z.verbindung.client_id, "w")
@@ -291,3 +292,33 @@ async def test_titelstil_ohne_titel(hass, geraet):
     await richte_ein(hass, geraet)
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call("button", "press", {"entity_id": eid(hass, "button", "remember_track")}, blocking=True)
+
+
+async def test_nach_updates_suchen(hass, geraet, monkeypatch):
+    from custom_components.leskalight import zentrale
+    from homeassistant.components import persistent_notification
+
+    await richte_ein(hass, geraet)
+    texte, gesucht = [], []
+    monkeypatch.setattr(persistent_notification, "async_create", lambda h, t, *a: texte.append(t))
+
+    async def druecke():
+        await hass.services.async_call("button", "press", {"entity_id": eid(hass, "button", "firmware_check")}, blocking=True)
+        return texte[-1]
+
+    monkeypatch.setattr(zentrale, "_lies_firmware", lambda: None)
+    assert "nicht gefunden" in await druecke()
+
+    async def refresh(_):
+        gesucht.append(1)
+        hass.states.async_set("update.paket", "on", {"domain": "leskalight", "repository": "a/b", "latest_version": "v9", "error": None})
+
+    hass.services.async_register("best_store", "refresh", refresh)
+    assert "Im Best Store gibt es v9" in await druecke() and gesucht
+    monkeypatch.setattr(zentrale, "_lies_firmware", lambda: {"version": "0.9.9", "build": 999})
+    assert "Version 0.9.9 liegt bereit" in await druecke()
+    assert hass.states.get(eid(hass, "update", "firmware")).attributes["latest_version"] == "0.9.9"
+    monkeypatch.setattr(zentrale, "_lies_firmware", lambda: None)
+    hass.states.async_set("update.paket", "off", {"domain": "leskalight", "repository": "a/b", "error": None})
+    hass.services.async_register("best_store", "refresh", lambda c: None)
+    assert "Alles aktuell" in await druecke()

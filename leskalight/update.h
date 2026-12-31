@@ -132,6 +132,7 @@ String nimmAngebot(const String &text) {                     // {"build":7,"vers
   Manifest m;
   if (!liesManifest(text.c_str(), m)) return "Angebot nicht lesbar";
   angebot = m; haZuletzt = millis() | 1;
+  neueste = {0, ""};                                         // ab jetzt zaehlt nur, was in Home Assistant liegt
   updateStatus = updateVerfuegbar() ? "Version " + String(m.version) + " liegt in Home Assistant bereit" : "Firmware ist aktuell";
   if (ledMuster != LED_UPDATE_LAEUFT) ledMuster = updateVerfuegbar() ? LED_UPDATE_DA : LED_NORMAL;
   return "";

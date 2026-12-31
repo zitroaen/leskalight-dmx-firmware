@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -66,6 +67,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self.gruppenfehler: str | None = None
         self._gruppiert_mit: str | None = None
         self._nicht_vor = 0.0
+        self._pause = 15  # Sekunden bis zum nächsten Versuch, wächst mit jedem Fehlschlag
         self.titel: dict[str, Any] = {}
         self._titel_id: str | None = None
         self._farben: list[str] | None = None
@@ -171,6 +173,32 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         """Dem Gerät sagen, welche Version bereitliegt. Dann blinkt es und fragt nicht mehr bei GitHub."""
         if self.firmware and "build" in self.status:
             await self.geraet.biete_firmware_an(self.firmware["build"], self.firmware["version"])
+
+    async def suche_update(self) -> None:
+        """Jetzt nach einer neuen Version sehen und das Ergebnis als Benachrichtigung zeigen."""
+        paket = None
+        if self.hass.services.has_service("best_store", "refresh"):
+            await self.hass.services.async_call("best_store", "refresh", blocking=True)
+            paket = next((s for s in self.hass.states.async_all("update") if s.attributes.get("domain") == DOMAIN and "repository" in s.attributes), None)
+        self.firmware = await self.hass.async_add_executor_job(_lies_firmware)
+        try:
+            self.status = await self.geraet.lies("status")
+            await self._biete_an()
+        except GeraetFehler as err:
+            raise HomeAssistantError(str(err)) from err
+        self.async_update_listeners()
+        laeuft = self.status.get("version")
+        if self.firmware_neu:
+            text = f"Version {self.firmware['version']} liegt bereit, auf dem Gerät läuft {laeuft}. Installiere sie über „Firmware“ beim LeskaLight."
+        elif paket is not None and paket.attributes.get("error"):
+            text = f"Best Store konnte nicht nachsehen: {paket.attributes['error']}"
+        elif paket is not None and paket.state == "on":
+            text = f"Im Best Store gibt es {paket.attributes.get('latest_version')}. Installiere sie zuerst dort und drücke dann noch einmal auf „Jetzt nach Updates suchen“."
+        elif paket is None:
+            text = f"In Home Assistant liegt nichts Neueres als {laeuft}. Neue Pakete kommen über den Best Store, dort wurde LeskaLight nicht gefunden."
+        else:
+            text = f"Alles aktuell. Auf dem Gerät läuft {laeuft}."
+        persistent_notification.async_create(self.hass, text, "LeskaLight: Firmware", f"{DOMAIN}_firmware")
 
     async def _installiere_auf_wunsch(self) -> None:
         try:
@@ -350,6 +378,12 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
             if p.available and p.enabled and p.player_id != eigene and p.type in ("player", "stereo_pair", "group")
         }
 
+    @staticmethod
+    def _aus_warteschlange(m: Any, p: Any) -> bool:
+        """Music Assistant spielt hier selbst. Fernsehton oder andere Apps lassen sich nicht gruppieren."""
+        quelle = getattr(p.current_media, "source_id", None)
+        return bool(quelle) and m.player_queues.get(quelle) is not None
+
     async def _folge(self) -> None:
         while True:
             try:
@@ -370,13 +404,14 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
             spielt = [
                 p.player_id
                 for p in m.players
-                if p.player_id in da and p.playback_state == "playing" and not p.synced_to and not p.active_group
+                if p.player_id in da and p.playback_state == "playing" and not p.synced_to and not p.active_group and self._aus_warteschlange(m, p)
             ]
             ziel = self.folgt if self.folgt in spielt else (spielt[0] if spielt else self.folgt if self.folgt in da else None)
         else:
             ziel = wahl if wahl in da else None
         if ziel != self.folgt:
             self.folgt = ziel
+            self._nicht_vor, self._pause, self.gruppenfehler = 0.0, 15, None
             self.async_update_listeners()
         await self._gruppiere(m, ziel)
         if ziel and (p := m.players.get(ziel)) and p.playback_state == "playing" and (media := p.current_media):
@@ -399,12 +434,13 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         zp = m.players.get(ziel)
         drin = ich.synced_to == ziel or ich.active_group == ziel or (zp and v.client_id in zp.group_members)
         if drin:
-            self._gruppiert_mit, self.gruppenfehler = ziel, None
+            self._gruppiert_mit, self.gruppenfehler, self._pause = ziel, None, 15
             return
         jetzt = self.hass.loop.time()
         if jetzt < self._nicht_vor:
             return
-        self._nicht_vor = jetzt + 15
+        self._nicht_vor = jetzt + self._pause
+        self._pause = min(300, self._pause * 2)
         try:
             await m.players.group(v.client_id, ziel)
             self._gruppiert_mit = ziel

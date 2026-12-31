@@ -118,6 +118,9 @@
       "smoke": {
         "name": "Nebel"
       },
+      "firmware_check": {
+        "name": "Jetzt nach Updates suchen"
+      },
       "firmware_reinstall": {
         "name": "Firmware erneut übertragen"
       }

@@ -89,9 +89,8 @@ class Verbindung:
             pairing_store=await FileClientPairingStore.open(self._speicher),
             device_info=DeviceInfo(product_name="LeskaLight DMX", manufacturer="LeskaLight", software_version=VERSION),
             visualizer_support=ClientHelloVisualizerSupport(buffer_capacity=262_144),
-            visualizer_state=VisualizerStatePayload(
-                types=["beat", "loudness", "spectrum"], rate_max=20, spectrum=ClientHelloVisualizerSpectrum(**SPEKTRUM)
-            ),
+            # Ohne "loudness": die rechnet Music Assistant so aufwendig, dass der Ton stocken kann
+            visualizer_state=VisualizerStatePayload(types=["beat", "spectrum"], rate_max=20, spectrum=ClientHelloVisualizerSpectrum(**SPEKTRUM)),
             session=self._session,
         )
         # So genügt in Music Assistant ein Klick auf „Erlauben“. Es gibt weder Mikrofon noch Tonausgabe.

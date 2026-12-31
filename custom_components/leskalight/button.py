@@ -28,7 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, eintrag: LeskaEintrag, add) -> 
     tasten = dict(TASTEN)
     if any(t["role"] == "fog" and any(f["type"] == t["id"] for f in z.rig["fixtures"]) for t in z.rig["types"]):
         tasten["smoke"] = ("mdi:weather-fog", lambda z: z.befehl(smoke=3))
-    add([*(Taste(z, k, *v) for k, v in tasten.items()), NochEinmal(z)])
+    add([*(Taste(z, k, *v) for k, v in tasten.items()), Suche(z), NochEinmal(z)])
 
 
 class Taste(LeskaEntity, ButtonEntity):
@@ -41,6 +41,15 @@ class Taste(LeskaEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self._tut(self.coordinator)
+
+
+class Suche(Taste):
+    """Jetzt nach einer neuen Firmware sehen."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, z: Zentrale) -> None:
+        super().__init__(z, "firmware_check", "mdi:cloud-search-outline", lambda z: z.suche_update())
 
 
 class NochEinmal(Taste):

@@ -118,6 +118,9 @@
       "smoke": {
         "name": "Fog"
       },
+      "firmware_check": {
+        "name": "Check for updates now"
+      },
       "firmware_reinstall": {
         "name": "Reinstall firmware"
       }

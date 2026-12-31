@@ -31,6 +31,8 @@ Voraussetzung: Home Assistant ab 2026.10, Music Assistant ab 2.10.7. Aktionen: `
 
 Die Firmware steckt im Paket der Home-Assistant-Integration. Nach dem Update der Integration zeigt Home Assistant „Firmware“ als Update an, und die LED blinkt immer zweimal kurz. Dann entweder in Home Assistant auf **Installieren** tippen oder **Pin 14 kurz mit GND verbinden**. Home Assistant überträgt die Firmware im Heimnetz, das Gerät braucht dafür kein Internet. Während der Übertragung bleibt das Licht stehen.
 
+„Jetzt nach Updates suchen“ beim LeskaLight fragt den Best Store sofort nach einem neuen Paket und zeigt das Ergebnis als Benachrichtigung.
+
 Beim ersten Mal koppeln sich beide mit einem Schlüssel. Danach nimmt das Gerät Firmware nur noch von diesem Home Assistant an. Für einen neuen Schlüssel Pin 14 kurz mit GND verbinden und innerhalb einer Minute noch einmal installieren.
 
 Meldet sich kein Home Assistant, sieht das Gerät stattdessen bei GitHub nach. Das geht nur, solange dieses Repository öffentlich ist.
