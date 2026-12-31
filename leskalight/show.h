@@ -215,6 +215,7 @@ class Automatik {
     auto mix = [](float x, float y, float k) { return x + (y - x) * k; };
     neu.pan = mix(a.pan, neu.pan, weich); neu.tilt = mix(a.tilt, neu.tilt, weich); neu.rot = mix(a.rot, neu.rot, weich);
     neu.dim = mix(a.dim, neu.dim, licht); neu.uv = mix(a.uv, neu.uv, licht);
+    if (f.getrennt) { if (licht < 0.5f) { neu.r = a.r; neu.g = a.g; neu.b = a.b; } return neu; }   // nie zwei Farben zugleich
     neu.r = mix(a.r, neu.r, licht); neu.g = mix(a.g, neu.g, licht); neu.b = mix(a.b, neu.b, licht);
     return neu;
   }
@@ -262,6 +263,20 @@ class Automatik {
     int l = (n + fluegel - 1) / fluegel, w = i / l, p = i % l;
     if (w % 2) { gespiegelt = true; p = l - 1 - p; }
     return l > 1 ? (float)p / l : 0;
+  }
+
+  // Lampen mit getrennten Punkten koennen nicht mischen: eine Grundfarbe zeigen. Passen mehrere gleich gut (Weiss, Violett, Tuerkis),
+  // wechseln sie sich im Takt ab, im Drop auf jedem Schlag, in ruhigen Teilen alle 16.
+  Farbe einzeln(Farbe x) const {
+    float v[3] = {x.r, x.g, x.b}, hell = fmaxf(v[0], fmaxf(v[1], v[2])), grau = fminf(v[0], fminf(v[1], v[2]));
+    if (hell <= 0) return x;
+    if (hell - grau < 0.25f * hell) grau = 0;             // fast weiss: alle drei passen
+    int passt[3], n = 0;
+    for (int i = 0; i < 3; i++) if (v[i] - grau >= 0.55f * (hell - grau)) passt[n++] = i;
+    int dauer = teil == T_DROP ? 1 : teil == T_AUFBAU ? 2 : teil == T_GROOVE ? 4 : 16;
+    long long k = (long long)floor(schlag / dauer) % n; if (k < 0) k += n;
+    float w[3] = {0, 0, 0}; w[passt[k]] = hell;
+    return {w[0], w[1], w[2]};
   }
 
   Zustand rechne(const Cue &c, uint32_t saat, int pal, const Fixture &f, int i, int n) const {
@@ -337,6 +352,7 @@ class Automatik {
       double t = schlag * sekJeSchlag * 7 + i * 3.7; float fl = 0.6f + 0.25f * (float)sin(t) + 0.15f * (float)sin(2.3 * t + 1);
       x = {1, 0.18f + 0.3f * fl, 0}; z.dim *= 0.45f + 0.55f * fl;
     }
+    if (f.getrennt) x = einzeln(x);
     z.r = x.r; z.g = x.g; z.b = x.b;
     z.uv = wert(r->uv, saat, 13); z.rot = wert(r->rotation, saat, 14);
     z.fx = r->fx; z.fxSek = fmaxf(0.25f, wert(r->fxTempo, saat, 15)) * sekJeSchlag; z.funkeln = wert(r->funkeln, saat, 16);

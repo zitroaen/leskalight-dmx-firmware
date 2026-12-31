@@ -140,6 +140,8 @@ async function runde(){
 // Räumliche Ansicht. Meter: x nach rechts, y nach oben, z nach vorne zum Publikum. Ziehen dreht die Ansicht.
 const bild={},RAUM={x:3.2,y:3,h:-1.6,v:5},kam={dreh:.18,hoch:.2};
 // Lampen mit eigenen Pixeln stehen als senkrechte LED-Leiste auf einem Brett am Boden
+// Eigene Punkte je Farbe, zum Beispiel beim Hellball 3: Die Farben mischen sich nicht
+const getrennt=t=>t.separate??t.id==='hellball-3';
 const pixel=f=>{const t=typ(f);if(!t||wled(f))return 0;const k=(t.modes[f.mode||0]||t.modes[0]).channels.find(k=>k.f==='effect_speed');return k?k.leds||60:0};
 // Ohne eigene Position: bewegte Koepfe links und rechts auf dem Tisch, Effekte in der Mitte, Leisten aussen, WLED an der Wand
 const TISCH={h:.55,z:-1};
@@ -187,7 +189,7 @@ function male(){
     if(typ(f).role==='fog')continue;
     const z=lage(f.id),b=bild[f.id]=bild[f.id]||{...z};for(const x in LEER)b[x]+=((z[x]||0)-b[x])*(x==='pan'||x==='tilt'?.18:.3);
     const o=platz(f),d=st.blackout?0:Math.min(1,b.dim),[X,Y,M]=P(o),um=f.hanging?-1:1;
-    const farbe=a=>`rgba(${[b.r+.4*b.uv,b.g,b.b+.9*b.uv].map(v=>Math.round(255*Math.min(1,v))).join()},${a})`;
+    let nur=-1;const farbe=a=>`rgba(${[b.r+.4*b.uv,b.g,b.b+.9*b.uv].map((v,i)=>nur<0||nur===i?Math.round(255*Math.min(1,v)):0).join()},${a})`;
     // Strahl bis zur Wand, Decke oder zum Boden
     const strahl=(v,kraft,breit)=>{let L=8;[[RAUM.x,-RAUM.x],[RAUM.y,0],[RAUM.v,RAUM.h]].forEach(([p,m],i)=>{if(Math.abs(v[i])>1e-3){const t=((v[i]>0?p:m)-o[i])/v[i];if(t>.05&&t<L)L=t}});
       const e=o.map((q,i)=>q+v[i]*L),[ex,ey,em]=P(e),dx=ex-X,dy=ey-Y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,r1=.035*M,r2=breit*L*em,fl=g.createLinearGradient(X,Y,ex,ey);
@@ -210,7 +212,7 @@ function male(){
     if(wled(f)){const a=P([o[0]-1.8,o[1],o[2]]),e=P([o[0]+1.8,o[1],o[2]]);for(const[br,al]of[[.22,.2],[.06,.9]]){g.strokeStyle=farbe(al*d);g.lineWidth=br*M;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(e[0],e[1]);g.stroke()}}
     else if(d>.01){
       if(kann(f,'pan')||kann(f,'tilt')){const p=b.pan*Math.PI/180,t=b.tilt*Math.PI/180;strahl([Math.sin(t)*Math.sin(p),um*Math.cos(t),Math.sin(t)*Math.cos(p)],.75*d,.045)}
-      else if(kann(f,'rotation')){b.w=(b.w||0)+b.rot*.05;for(let i=0;i<10;i++){const a=b.w+i*Math.PI/5,n=i%2?.55:1.05;strahl([Math.sin(n)*Math.sin(a),um*Math.cos(n),Math.sin(n)*Math.cos(a)],.4*d,.018)}}
+      else if(kann(f,'rotation')){b.w=(b.w||0)+b.rot*.05;for(let i=0;i<10;i++){const a=b.w+i*Math.PI/5,n=i%2?.55:1.05;if(getrennt(typ(f))){nur=i%3;if([b.r,b.g,b.b][nur]<.05)continue}strahl([Math.sin(n)*Math.sin(a),um*Math.cos(n),Math.sin(n)*Math.cos(a)],.4*d,.018)}nur=-1}
       const r=.45*M,v=g.createRadialGradient(X,Y,0,X,Y,r);v.addColorStop(0,farbe(d));v.addColorStop(1,farbe(0));g.fillStyle=v;g.fillRect(X-r,Y-r,2*r,2*r)}
     g.globalCompositeOperation='source-over';
     if(!wled(f)){g.fillStyle=d>.01?'#fff':'#454c63';g.beginPath();g.arc(X,Y,.06*M,0,7);g.fill()}
@@ -381,7 +383,7 @@ function neuerTyp(){
 function typBearbeiten(orig,neu){
   const t=kopie(orig),benutzt=rig.fixtures.filter(f=>f.type===t.id);if(t.wled)t.modes=[];const umzug=t.modes.map((_,i)=>i);
   const name=h('input',{value:t.name,maxlength:40,required:true,placeholder:'Hersteller und Modell'}),rolle=h('select',{},Object.entries(ROLLE).map(([k,v])=>h('option',{value:k,selected:k===t.role},v)));
-  const pan=zahl(t.pan||0,0,1080),tilt=zahl(t.tilt||0,0,1080),bereich=h('div',{class:'zwei'},feld('Pan-Bereich gesamt (Grad)',pan),feld('Tilt-Bereich gesamt (Grad)',tilt)),box=h('div');
+  const pan=zahl(t.pan||0,0,1080),tilt=zahl(t.tilt||0,0,1080),bereich=h('div',{class:'zwei'},feld('Pan-Bereich gesamt (Grad)',pan),feld('Tilt-Bereich gesamt (Grad)',tilt)),einzeln=h('input',{type:'checkbox',checked:getrennt(t)}),box=h('div');
   const byte=(c,k,d,l)=>{const e=zahl(c[k]??d,0,255);e.setAttribute('aria-label',l);e.oninput=()=>{c[k]=+e.value};return e};
   const mal=()=>{bereich.hidden=!t.modes.some(m=>m.channels.some(c=>c.f==='pan'||c.f==='tilt'));
     box.replaceChildren(...[...t.modes.map((m,mi)=>h('section',{},h('h3',{},'Modus '+(mi+1)+', '+m.channels.length+' Kanäle'),
@@ -395,9 +397,9 @@ function typBearbeiten(orig,neu){
         t.modes.length>1&&h('button',{type:'button',class:'klein weg',disabled:benutzt.some(f=>umzug[mi]===(f.mode||0)),onclick:()=>{t.modes.splice(mi,1);umzug.splice(mi,1);mal()}},'Modus löschen')))),
       !t.wled&&h('p',{},h('button',{type:'button',class:'klein',disabled:t.modes.length>=8,onclick:()=>{t.modes.push(kopie(t.modes[t.modes.length-1]));t.modes[t.modes.length-1].name='';umzug.push(-1);mal()}},'Weiteren Modus anlegen'))].filter(Boolean))};
   mal();
-  dialog(neu?'Neuer Fixture Type':t.name,[feld('Name',name),feld('Rolle in der Show',rolle),bereich,box,
+  dialog(neu?'Neuer Fixture Type':t.name,[feld('Name',name),feld('Rolle in der Show',rolle),bereich,!t.wled&&h('label',{class:'haken'},einzeln,'Eigene Punkte je Farbe, Farben mischen sich nicht'),box,
     !t.wled&&h('p',{class:'leise'},'„Aus“ ist der Wert, wenn die Funktion nicht benutzt wird. „Von“ und „Bis“ stehen in der Anleitung, zum Beispiel Strobe von 10 bis 255.')],
-    async fehl=>{if(t.wled)delete t.modes;t.name=name.value.trim();t.role=rolle.value;t.pan=+pan.value;t.tilt=+tilt.value;for(const m of t.modes||[])if(!(m.name||'').trim())m.name=m.channels.length+' Kanäle';
+    async fehl=>{if(t.wled)delete t.modes;t.name=name.value.trim();t.role=rolle.value;t.pan=+pan.value;t.tilt=+tilt.value;if(einzeln.checked||t.id==='hellball-3')t.separate=einzeln.checked;else delete t.separate;for(const m of t.modes||[])if(!(m.name||'').trim())m.name=m.channels.length+' Kanäle';
       const n=kopie(rig);if(neu)n.types.push(t);else{n.types=n.types.map(x=>x.id===t.id?t:x);for(const f of n.fixtures)if(f.type===t.id&&!t.wled)f.mode=umzug.indexOf(f.mode||0)}return speichere(n,fehl)},
     neu?null:fehl=>h('button',{type:'button',class:'weg',disabled:!!benutzt.length,title:benutzt.length?'Wird im Patch benutzt':null,onclick:async()=>{const n=kopie(rig);n.types=n.types.filter(x=>x.id!==t.id);if(await speichere(n,fehl))$('#dlg').close()}},'Löschen'));
   $('#dlg').scrollTop=0}

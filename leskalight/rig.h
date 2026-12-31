@@ -31,6 +31,7 @@ struct Fixture {
   float panBereich, tiltBereich, panVersatz, tiltVersatz;   // in Grad
   float panTempo, tiltTempo;                                // Grad je Sekunde, so schnell folgen die Motoren
   bool panUmkehr, tiltUmkehr;
+  bool getrennt;                                            // eigene Punkte je Farbe, mischt nicht
   uint32_t ip; int leds;                                    // WLED-Geraet statt DMX, leds = 0 heisst DMX
   uint32_t kann;                                            // Bit je Funktion
   Kanal k[MAX_KANAELE];
@@ -110,6 +111,7 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
       f.kann = 1u << F_RED | 1u << F_GREEN | 1u << F_BLUE;
       rig.anzahl++; continue;
     }
+    f.getrennt = typ["separate"] | !strcmp(typ["id"] | "", "hellball-3");   // aeltere Rigs kennen das Feld noch nicht
     int mode = x["mode"] | 0;
     if (mode < 0 || mode >= (int)typ["modes"].size()) { snprintf(fehler, n, "%.40s: Modus gibt es nicht", name); return false; }
     for (JsonObjectConst c : typ["modes"][mode]["channels"].as<JsonArrayConst>()) {

@@ -6,7 +6,7 @@ const char STANDARD_RIG[] = R"JSON({"format":1,"types":[
 {"name":"13 Kanäle (CH13)","channels":[{"f":"pan"},{"f":"pan_fine"},{"f":"tilt"},{"f":"tilt_fine"},{"f":"speed"},{"f":"dimmer"},{"f":"strobe"},{"f":"red"},{"f":"green"},{"f":"blue"},{"f":"white"},{"f":"fixed"},{"f":"fixed"}]}]},
 {"id":"diamond-dome-2","name":"LED Diamond Dome MK II","role":"effect","modes":[
 {"name":"9 Kanäle","channels":[{"f":"red"},{"f":"green"},{"f":"blue"},{"f":"white"},{"f":"amber"},{"f":"uv"},{"f":"strobe","min":10},{"f":"rotation","min":128},{"f":"fixed"}]}]},
-{"id":"hellball-3","name":"Varytec LED Hellball 3 RGB","role":"effect","modes":[
+{"id":"hellball-3","name":"Varytec LED Hellball 3 RGB","role":"effect","separate":true,"modes":[
 {"name":"6 Kanäle","channels":[{"f":"strobe","min":255,"max":128},{"f":"red"},{"f":"green"},{"f":"blue"},{"f":"rotation","min":128},{"f":"fixed"}]}]},
 {"id":"leskalight-60","name":"LeskaLight 60 LEDs","role":"wash","modes":[
 {"name":"8 Kanäle","channels":[{"f":"red"},{"f":"green"},{"f":"blue"},{"f":"strobe","min":255,"max":125},{"f":"sparkle"},{"f":"effect","effects":{"fire":25,"rainbow":77,"meteor":128,"vu":179,"vu_rainbow":230}},{"f":"effect_speed","leds":60},{"f":"effect","effects":{"run_up":128,"run_down":213}}]}]}],
