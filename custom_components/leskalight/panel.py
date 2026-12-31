@@ -147,6 +147,7 @@ async def ws_music(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         vol.Optional("forget", default=False): bool,
         vol.Optional("run"): bool,
         vol.Optional("preview", default=False): bool,
+        vol.Optional("preview_clock", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -163,6 +164,8 @@ async def ws_tv(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             await tv.vergiss()
         if msg["preview"]:
             tv.probe += 1
+        if msg["preview_clock"]:
+            tv.probe_uhr += 1
         if "run" in msg:
             if msg["run"]:
                 tv.starte(hass)

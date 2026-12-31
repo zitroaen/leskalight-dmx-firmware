@@ -126,6 +126,7 @@ class Lichtpult extends HTMLElement{
     const prozent=h('span'),balken=h('input',{type:'range',min:10,max:100,step:5,'aria-label':'Stärke'}),regler=h('div',{},h('h2',{class:'zahl'},'Stärke',prozent),balken);let uhr,zieht=0;
     balken.addEventListener('input',()=>{const v=+balken.value;zieht=Date.now();if(s)s.set.staerke=v;prozent.textContent=v+' %';clearTimeout(uhr);uhr=setTimeout(()=>frage({set:{staerke:v}}),200)});
     teile.push(()=>{if(s&&Date.now()-zieht>1500){balken.value=s.set.staerke;prozent.textContent=s.set.staerke+' %'}});
+    const uhrtest=h('button',{style:'width:100%',onclick:()=>frage({preview_clock:true})});teile.push(()=>{uhrtest.disabled=!s||!s.online;uhrtest.textContent=s&&!s.online?'Erst den Fernseher starten':'Auf dem Fernseher testen'});
     // Schriftzug nach dem Songtext
     const sek=h('span'),lang=h('input',{type:'range',min:3,max:30,step:1,'aria-label':'Anzeigedauer'}),ein=h('button',{class:'wahl',onclick:()=>{if(s){s.set.schluss=!s.set.schluss;mal();frage({set:{schluss:s.set.schluss}})}}}),
       zeile=(name,feld)=>{const e=h('input',{type:'text',maxlength:60,'aria-label':name,placeholder:name});let u;e.addEventListener('keydown',v=>{v.stopPropagation();if(v.key==='Enter')e.blur()});e.addEventListener('input',()=>{if(s)s.set[feld]=e.value;clearTimeout(u);u=setTimeout(()=>frage({set:{[feld]:e.value}}),500)});teile.push(()=>{if(s&&this.shadowRoot.activeElement!==e)e.value=s.set[feld]||''});return h('label',{},h('span',{class:'leise'},name),e)};
@@ -140,7 +141,7 @@ class Lichtpult extends HTMLElement{
       hand.replaceChildren(s.control?'Von Hand geht es auch: ':'Zum Starten vom iPad den Fernseher einmal in Home Assistant unter „Geräte & Dienste“ als „LG webOS TV“ einrichten. Von Hand geht es sofort: ','Im Browser des Fernsehers ',h('b',{},s.url.replace('http://','')),' öffnen.')};
     const frage=async n=>{try{s=await this.ruf({type:'leskalight/tv',...n})}catch(e){if(s){s.starting=false;s.error=e.message}else kopf.textContent=e.message}mal()};
     d.append(h('div',{class:'kopf'},h('div',{},h('b',{},'Fernseher'),kopf),h('button',{'aria-label':'Schließen',onclick:()=>d.close()},'Fertig')),start,fehl,neu,
-      wahl('Anzeige','inhalt',[['auto','Automatisch'],['cover','Cover'],['karaoke','Karaoke'],['visual','Nur Visualisierung']]),
+      wahl('Anzeige','inhalt',[['auto','Automatisch'],['cover','Cover'],['karaoke','Karaoke'],['visual','Nur Visualisierung'],['uhr','Große Uhr']]),h('div',{class:'neben'},wahl('Kleine Uhr in der Ecke','uhr',[[true,'An'],[false,'Aus']]),h('div',{},h('h2',{},'Mitternacht ausprobieren'),uhrtest)),wahl('Riesige Uhr vor Mitternacht','mitternacht',[[0,'Aus'],[1,'1 Minute'],[2,'2 Minuten'],[5,'5 Minuten'],[10,'10 Minuten']]),
       wahl('Visualisierung','visual',[['wechsel','Im Wechsel'],['spektrum','Spektrum'],['wellen','Wellen'],['kreis','Kreis'],['nebel','Farbnebel'],['aus','Aus']]),regler,
       h('div',{class:'neben'},wahl('Bewegung','bewegung',[['ruhig','Ruhig'],['normal','Normal'],['wild','Wild']]),wahl('Karaoke-Schrift','schrift',[['klein','Klein'],['normal','Normal'],['gross','Groß']])),
       wahl('Farben','farben',[['lampen','Wie die Lampen'],['cover','Vom Cover'],['bunt','Bunt']]),schluss,hand,weg);

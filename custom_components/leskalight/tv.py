@@ -23,6 +23,7 @@ from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from homeassistant.util.network import is_local
 
 from .geraet import GeraetFehler
@@ -30,7 +31,7 @@ from .sendezeit import jetzt_us
 
 _LOGGER = logging.getLogger(__name__)
 SEITE = Path(__file__).parent / "frontend" / "tv.html"
-INHALT = ("auto", "cover", "karaoke", "visual")
+INHALT = ("auto", "cover", "karaoke", "visual", "uhr")
 VISUAL = ("wechsel", "spektrum", "wellen", "kreis", "nebel", "aus")
 EINSTELLUNG = vol.Schema(
     {
@@ -40,6 +41,8 @@ EINSTELLUNG = vol.Schema(
         vol.Optional("bewegung"): vol.In(("ruhig", "normal", "wild")),
         vol.Optional("farben"): vol.In(("lampen", "cover", "bunt")),
         vol.Optional("schrift"): vol.In(("klein", "normal", "gross")),
+        vol.Optional("uhr"): bool,  # klein in der Ecke
+        vol.Optional("mitternacht"): vol.All(vol.Coerce(int), vol.In((0, 1, 2, 5, 10))),  # so viele Minuten vorher wird sie riesig
         # Schriftzug, wenn der Songtext zu Ende ist und die Musik noch läuft
         vol.Optional("schluss"): bool,
         vol.Optional("schluss_klein"): vol.All(str, vol.Length(max=60)),
@@ -47,7 +50,7 @@ EINSTELLUNG = vol.Schema(
         vol.Optional("schluss_dauer"): vol.All(vol.Coerce(int), vol.Range(3, 30)),
     }
 )
-VORGABE = {"inhalt": "auto", "visual": "wechsel", "staerke": 75, "bewegung": "normal", "farben": "lampen", "schrift": "normal", "schluss": True, "schluss_klein": "Proudly supported by", "schluss_gross": "LeskaLight.", "schluss_dauer": 5}
+VORGABE = {"inhalt": "auto", "visual": "wechsel", "staerke": 75, "bewegung": "normal", "farben": "lampen", "schrift": "normal", "uhr": False, "mitternacht": 5, "schluss": True, "schluss_klein": "Proudly supported by", "schluss_gross": "LeskaLight.", "schluss_dauer": 5}
 WARTEZEIT, VORAUS = 600, 3_000_000
 BROWSER, AUS = "com.webos.app.browser", ("off", "unavailable", "unknown")
 
@@ -79,6 +82,7 @@ class Fernseher:
         self._da: dict[str, float] = {}
         self._startet = self._voll = False
         self.probe = 0  # zählt, wie oft der Schriftzug zur Probe gezeigt werden soll
+        self.probe_uhr = 0  # dasselbe für Mitternacht
         self._fehler = ""
 
     @property
@@ -219,7 +223,7 @@ class Fernseher:
     async def daten(self, seit: int, strom: int, text: int) -> dict[str, Any]:
         """Alles für die nächsten Bilder. Zeiten in Millisekunden der eigenen Uhr."""
         z = self._z
-        d: dict[str, Any] = {"set": self.einstellung, "music": z.musik.stand(), "stream": z.strom_nr, "probe": self.probe}
+        d: dict[str, Any] = {"set": self.einstellung, "music": z.musik.stand(), "stream": z.strom_nr, "probe": self.probe, "probe_uhr": self.probe_uhr}
         try:
             live = await z.live_jetzt()
             d |= {k: live[k] for k in ("beat", "bpm", "blackout", "part", "energy", "cover") if k in live}
@@ -236,6 +240,9 @@ class Fernseher:
         voll = 65535
         d["spectrum"] = [[t // 1000, "".join(f"{min(255, max(0, w) * 255 // voll):02x}" for w in werte)] for t, werte in bilder[i:] if t < jetzt + VORAUS]
         d["now"] = jetzt_us() // 1000
+        # Ortszeit von Home Assistant, denn die Uhr eines Fernsehers ohne Internet geht oft falsch
+        ort = dt_util.now()
+        d["wall"] = round((ort.timestamp() + ort.utcoffset().total_seconds()) * 1000) - d["now"]
         return d
 
 

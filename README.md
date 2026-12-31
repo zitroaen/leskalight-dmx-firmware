@@ -53,6 +53,7 @@ Zeigt Cover, Songtext und eine Visualisierung in den Farben der Lampen. Läuft a
 
 - **Vom iPad starten:** Den Fernseher in Home Assistant als „LG webOS TV“ einrichten, dann im Lichtpult „Auf dem Fernseher starten“.
 - **Von Hand:** Am Fernseher `http://<IP von Home Assistant>:8123/leskatv` öffnen und den angezeigten Code im Lichtpult bestätigen.
+- **Uhr:** Klein in der Ecke oder groß als eigene Anzeige, jeweils mit Datum. Auf Wunsch wird sie 1 bis 10 Minuten vor Mitternacht riesig, mit Sekunden, und bleibt bis 0:03 Uhr stehen. „Auf dem Fernseher testen“ spielt die Sekunden um Mitternacht vor. Die Zeit kommt von Home Assistant.
 
 ## Update installieren
 
