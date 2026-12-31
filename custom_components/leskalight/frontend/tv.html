@@ -2,6 +2,7 @@
 <html lang="de"><head><meta charset="utf-8"><title>LeskaLight TV</title><meta name="viewport" content="width=device-width">
 <!-- Laeuft im Browser von LG webOS 3 (Chrome 38): nur ES5, kein Grid, keine CSS-Variablen, kein fetch. -->
 <style>
+@font-face{font-family:Schluss;src:url(@STAND@/schrift.woff) format('woff');font-weight:500}
 html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:"LG Smart UI","Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:none}
 #c{position:absolute;left:0;top:0;width:100%;height:100%}
 #wach{position:absolute;right:0;bottom:0;width:2px;height:2px;opacity:.01}
@@ -10,14 +11,15 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 .an{opacity:1}
 /* Cover gross */
 #cover img{position:absolute;left:8vw;top:50%;width:62vh;height:62vh;margin-top:-31vh;object-fit:cover;border-radius:1.4vh;background:#15161d;box-shadow:0 2vh 7vh rgba(0,0,0,.7)}
-#cover div{position:absolute;left:calc(12vw + 62vh);right:6vw;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
+#cover img{-webkit-transition:all .9s ease-in-out;transition:all .9s ease-in-out}
+#cover div{-webkit-transition:opacity .9s;transition:opacity .9s;position:absolute;left:calc(12vw + 62vh);right:6vw;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
 #cover b{display:block;font-size:8.4vh;line-height:1.12;font-weight:700;max-height:28.5vh;overflow:hidden;text-shadow:0 .3vh 2vh #000}
 #cover i{display:block;font-style:normal;font-size:5vh;line-height:1.25;margin-top:2vh;color:#d6d9e6;text-shadow:0 .3vh 1.5vh #000}
 #cover u{display:block;text-decoration:none;font-size:3.2vh;margin-top:4.5vh;color:#aab0c4;text-shadow:0 .3vh 1.5vh #000}
 /* Mit Songtext: links Cover mit Titel darunter, rechts nur der Text */
 #cover.sing img{left:5vw;top:12vh;width:56vh;height:56vh;margin-top:0}
 #cover.sing.rund img{left:calc(5vw + 4vh);top:16vh;width:48vh;height:48vh}
-#cover.sing div{display:none}
+#cover.sing div{opacity:0;-webkit-transition:none;transition:none}
 #unter{position:absolute;left:5vw;top:71.5vh;width:56vh}
 .rund+#text #unter{top:75vh;text-align:center}
 #unter b{display:block;font-size:4.2vh;line-height:1.2;max-height:10.2vh;overflow:hidden;font-weight:700;text-shadow:0 .3vh 1.5vh #000}
@@ -32,6 +34,19 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 #zeilen div#glatt{position:absolute;left:0;right:0;top:0;font-size:5vh;font-weight:600;line-height:1.45;white-space:pre-wrap}
 #warte{position:absolute;left:0;width:60%;top:19vh;height:1.4vh;border-radius:1vh;background:rgba(255,255,255,.2)}
 #warte i{display:block;height:100%;border-radius:1vh;background:#fff;width:0}
+#zeilen{-webkit-transition:opacity .9s;transition:opacity .9s}.still #zeilen{opacity:0}
+/* Schriftzug nach dem Songtext: bewusst das Gegenteil davon, feine Serifen, viel Luft, langsame Bewegung */
+#schluss{position:absolute;left:calc(9vw + 56vh);right:2vw;top:12vh;height:56vh;opacity:0;text-align:center;-webkit-transition:opacity 1.4s ease-in;transition:opacity 1.4s ease-in}
+#schluss.an{opacity:1;-webkit-transition:opacity 1.6s ease-out;transition:opacity 1.6s ease-out}
+#schluss>span{position:absolute;left:0;right:0;top:50%;-webkit-transform:translateY(-54%);transform:translateY(-54%)}
+#schluss em{display:block;font-style:normal;font-weight:400;font-size:2.7vh;letter-spacing:.34em;padding-left:.34em;text-transform:uppercase;color:#e4ddd0}
+#schluss u{display:block;width:0;height:1px;margin:3.4vh auto 1.6vh;background:-webkit-linear-gradient(left,rgba(232,205,150,0),#e8cd96,rgba(232,205,150,0));background:linear-gradient(90deg,rgba(232,205,150,0),#e8cd96,rgba(232,205,150,0));-webkit-transition:width 2.4s ease-out;transition:width 2.4s ease-out}
+#schluss.an u{width:44vh}
+#schluss b{display:block;font-family:Schluss,Georgia,"Times New Roman",serif;font-weight:500;font-size:14vh;line-height:1.15;letter-spacing:.01em;padding-bottom:.06em;color:#f3e6cb;background:-webkit-linear-gradient(left,#dcbf86 0,#f6ecd8 30%,#fffaf0 50%,#f6ecd8 70%,#dcbf86 100%);background-size:220% 100%;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#schluss b.mittel{font-size:10vh}#schluss b.lang{font-size:7vh}
+#schluss.an b{-webkit-animation:glanz 6s ease-in-out both;animation:glanz 6s ease-in-out both}
+@-webkit-keyframes glanz{from{background-position:100% 0;letter-spacing:.01em}to{background-position:0 0;letter-spacing:.045em}}
+@keyframes glanz{from{background-position:100% 0;letter-spacing:.01em}to{background-position:0 0;letter-spacing:.045em}}
 /* Zeilenwechsel: alles rueckt eine Stelle nach oben */
 .neu #t0{-webkit-animation:z0 .5s ease-out;animation:z0 .5s ease-out}.neu #t1{-webkit-animation:z1 .5s cubic-bezier(.2,.9,.3,1.15);animation:z1 .5s cubic-bezier(.2,.9,.3,1.15)}
 .neu #t2{-webkit-animation:z2 .5s ease-out;animation:z2 .5s ease-out}.neu #t3{-webkit-animation:z3 .7s ease-out;animation:z3 .7s ease-out}
@@ -59,6 +74,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 <video id="wach" muted loop autoplay src="@STAND@/wach.mp4"></video>
 <div id="cover" class="lage"><img id="cb" alt=""><div><b id="ct"></b><i id="ca"></i><u id="cn"></u></div></div>
 <div id="text" class="lage"><div id="unter"><b id="st"></b><em id="sa"></em></div><div id="zeilen"><div id="t0"></div><div id="t1"></div><div id="t2"></div><div id="t3"></div><div id="glatt"></div><span id="warte"><i id="wb"></i></span></div></div>
+<div id="schluss"><span><em id="s1"></em><u></u><b id="s2"></b></span></div>
 <div id="klein"><img id="kb" alt=""><b id="kt"></b><i id="ka"></i></div><div id="lauf"></div>
 <div id="koppeln" class="lage an"><p id="kp">Verbinde …</p><b id="kc"></b><span id="kh"></span></div>
 <div id="dunkel" class="lage"></div><div id="hinweis">OK drücken für Vollbild</div>
@@ -161,19 +177,36 @@ function lies(jetzt){
   var m=d&&d.music,karaoke=m&&(text.lines.length?'sync':text.plain?'glatt':null),inhalt=d?d.set.inhalt:'aus',art=inhalt;
   if(inhalt==='auto')art=karaoke==='sync'?'karaoke':'cover';if(inhalt==='karaoke'&&!karaoke)art='cover';if(!m||!m.title)art=inhalt==='aus'?'aus':'visual';
   var v=d?d.set.visual:'nebel';if(v==='wechsel'){if(jetzt-seitWahl>45000){seitWahl=jetzt;wahl=REIHE[(REIHE.indexOf(wahl)+1)%REIHE.length]}v=wahl}
+  var ende=nachText(m,karaoke,art,jetzt);if(ende==='cover')art='cover';else if(ende)art='karaoke';
   var titel=m?m.title+'|'+m.artist:'';if(titel!==letzterTitel){letzterTitel=titel;titelUm=jetzt}
-  return{m:m,art:art,visual:v,karaoke:karaoke}}
+  return{m:m,art:art,visual:v,karaoke:karaoke,ende:ende}}
+function stelle(m,jetzt){return m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0}
+// Was nach der letzten Zeile kommt: erst wird der Text leise, dann erscheint der Schriftzug, danach das grosse Cover
+var AUF=1100,ZU=1400,probe=null,probeAb=-1e9;
+function nachText(m,karaoke,art,jetzt){
+  if(!d||!m||!m.title)return'';var S=d.set,dauer=(S.schluss_dauer||5)*1000,z;
+  if(probe===null)probe=d.probe||0;if((d.probe||0)!==probe){probe=d.probe||0;probeAb=jetzt}
+  z=jetzt-probeAb;if(z<AUF+dauer+300)return z<AUF?'still':z<AUF+dauer-ZU?'schrift':'still';
+  if(art!=='karaoke'||karaoke!=='sync')return'';
+  var L=text.lines,i=L.length-1;while(i>=0&&!L[i][1])i--;if(i<0)return'';
+  var aus=i+1<L.length?L[i+1][0]:L[i][0]+Math.min(8000,2800+80*L[i][1].length);
+  z=stelle(m,jetzt)+250-aus;if(z<0)return'';
+  if(m.duration)dauer=Math.min(dauer,m.duration*1000-aus-AUF-600);
+  if(!S.schluss||!(S.schluss_klein||S.schluss_gross)||dauer<2800)return z<1500?'still':'cover';
+  return z<AUF?'still':z<AUF+dauer-ZU?'schrift':z<AUF+dauer+300?'still':'cover'}
 // Blackout macht auch den Fernseher schwarz, aber nur kurz: Ist das Licht laenger aus, soll er nicht defekt wirken
 var aus=null;
 function schwarz(jetzt){var b=!!(d&&d.blackout);if(d&&aus===null)aus=b?-1e9:0;if(d&&!b)aus=0;else if(b&&aus===0)aus=jetzt;return b&&jetzt-aus<15000}
 function zeige(l,jetzt){
-  var m=l.m;var singt=l.art==='karaoke',k=(l.art==='cover'||singt?'lage an':'lage')+(l.visual==='kreis'?' rund':'')+(singt?' sing':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),schwarz(jetzt));
+  var m=l.m;var singt=l.art==='karaoke',k=(l.art==='cover'||singt?'lage an':'lage')+(l.visual==='kreis'?' rund':'')+(singt?' sing':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;var kt=(singt?'lage an':'lage')+(l.ende?' still':'');if($('text')._k!==kt)$('text')._k=$('text').className=kt;
+  if(l.ende==='schrift'&&!$('schluss')._an){var gr=d.set.schluss_gross||'';txt($('s1'),d.set.schluss_klein);txt($('s2'),gr);$('s2').className=gr.length>26?'lang':gr.length>15?'mittel':''}
+  an($('schluss'),l.ende==='schrift');an($('dunkel'),schwarz(jetzt));
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
   an($('klein'),!!(m&&m.title)&&l.art==='visual'&&jetzt-titelUm<12000);
   if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('st'),m.title);txt($('sa'),m.artist);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),(d&&d.set.inhalt==='karaoke'&&!l.karaoke?'Für dieses Lied gibt es keinen Songtext. ':'')+(m.next?'Danach: '+m.next:''))}
-  var p=m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0;
+  var p=stelle(m,jetzt);
   $('lauf').style.width=m&&m.duration&&l.art!=='aus'?Math.min(100,p/m.duration/10)+'%':'0';
-  if(l.art==='karaoke')singe(l,p+250,m)}
+  if(singt&&!l.ende)singe(l,p+250,m)}
 var schrift='';
 function singe(l,p,m){
   var g0=d&&d.set.schrift||'normal';if(g0==='normal')g0='';if(g0!==schrift){schrift=g0;$('zeilen').className=g0}

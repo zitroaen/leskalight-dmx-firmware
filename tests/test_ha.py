@@ -461,6 +461,9 @@ async def test_fernseher(hass, geraet, hass_ws_client, hass_client_no_auth):
     assert (await frage(set={"inhalt": "karaoke"}))["result"]["set"].items() >= {"inhalt": "karaoke", "visual": "wechsel", "staerke": 75}.items()
     assert (await frage(set={"staerke": 40, "farben": "bunt"}))["result"]["set"]["staerke"] == 40 and not (await frage(set={"staerke": 400}))["success"]
 
+    assert (await frage(set={"schluss_gross": "Prosit 2027!", "schluss_dauer": 8}))["result"]["set"]["schluss_dauer"] == 8
+    assert not (await frage(set={"schluss_gross": "x" * 61}))["success"] and (await frage(preview=True))["success"] and z.tv.probe == 1
+
     j = jetzt_us()
     z.plan.mitschnitt.extend([(j - 5_000_000, [0] * 16), (j + 500_000, [65535] * 16), (j + 900_000, [0] * 16), (j + 9_000_000, [0] * 16)])
     z.liedtext = {"key": 4, "lines": [(1000, "Zeile")], "plain": None}

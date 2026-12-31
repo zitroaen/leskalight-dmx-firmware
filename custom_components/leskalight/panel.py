@@ -145,6 +145,7 @@ async def ws_music(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         vol.Optional("allow"): str,
         vol.Optional("forget", default=False): bool,
         vol.Optional("run"): bool,
+        vol.Optional("preview", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -159,6 +160,8 @@ async def ws_tv(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             raise HomeAssistantError("Dieser Code ist abgelaufen")
         if msg["forget"]:
             await tv.vergiss()
+        if msg["preview"]:
+            tv.probe += 1
         if "run" in msg:
             if msg["run"]:
                 tv.starte(hass)
