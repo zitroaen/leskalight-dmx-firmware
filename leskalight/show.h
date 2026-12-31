@@ -5,6 +5,15 @@
 #include "takt.h"
 
 enum Position : uint8_t { P_UP, P_FAN, P_CROSS, P_CONVERGE, P_FLOOR, P_CEILING, P_WALL, P_SCATTER, POSITIONEN };
+// Glitzern einer Lichterkette: Jede LED hat ihren eigenen Rhythmus, blitzt auf und klingt aus. Ohne Speicher, 0 bis 1.
+inline float glitzer(uint32_t led, uint32_t ms, float menge) {
+  if (menge <= 0) return 0;
+  auto h = [](uint32_t x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; };
+  uint32_t t = ms + (h(led) & 511), runde = t >> 9;         // eine Runde dauert 512 ms
+  if ((h(led * 31 + runde * 7919) & 1023) >= menge * 160) return 0;
+  float rest = 1 - (t & 511) / 512.0f; return rest * rest;
+}
+
 enum Bewegung : uint8_t { B_NONE, B_CIRCLE, B_FIGURE8, B_PAN_SWEEP, B_TILT_SWEEP, B_WAVE, B_CANCAN, B_FLY_OUT, B_BALLYHOO, BEWEGUNGEN };
 enum Dimmart : uint8_t { D_STATIC, D_PULSE, D_CHASE, D_BUILD, D_SPARKLE, D_STROBE, D_BLINDER, D_BLACKOUT, D_BREATHE, DIMMARTEN };
 enum Farbart : uint8_t { C_SOLID, C_SPLIT, C_ALTERNATE, C_CHASE, C_RAINBOW, C_FLICKER, FARBARTEN };

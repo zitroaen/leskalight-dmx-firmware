@@ -146,7 +146,7 @@ const pixel=f=>{const t=typ(f);if(!t||wled(f))return 0;const k=(t.modes[f.mode||
 // Ohne eigene Position: bewegte Koepfe links und rechts auf dem Tisch, Effekte in der Mitte, Leisten aussen, WLED an der Wand
 const TISCH={h:.55,z:-1};
 function platz(f){if(f.pos)return f.pos;const l=rig.fixtures;
-  if(wled(f))return[0,2.4-.3*l.filter(wled).indexOf(f),-1.5];
+  if(wled(f))return[0,2.75-.33*l.filter(wled).indexOf(f),-1.5];
   const s=l.filter(pixel),p=s.indexOf(f);if(p>=0)return[(p%2?1:-1)*(2.25+.5*(p>>1)),0,-.55];
   const m=l.filter(x=>!wled(x)&&!pixel(x)),e=m.filter(x=>typ(x).role==='effect'),k=m.filter(x=>!e.includes(x)),r=[...k.slice(0,k.length>>1),...e,...k.slice(k.length>>1)],n=r.length;
   return[n>1?+(-1.5+3*r.indexOf(f)/(n-1)).toFixed(2):0,TISCH.h+.2,TISCH.z]}
@@ -209,7 +209,13 @@ function male(){
       g.globalCompositeOperation='source-over';
       if(seite==='hand'&&wahl.has(f.id)){g.strokeStyle='#ffbf3f';g.lineWidth=2*dpr;const e=[[-1,0],[1,0],[1,1],[-1,1]].map(([k,l])=>P([o[0]+k*(bb+.04),unten+l*hoch,o[2]]));g.beginPath();e.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.stroke()}
       continue}
-    if(wled(f)){const a=P([o[0]-1.8,o[1],o[2]]),e=P([o[0]+1.8,o[1],o[2]]);for(const[br,al]of[[.22,.2],[.06,.9]]){g.strokeStyle=farbe(al*d);g.lineWidth=br*M;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(e[0],e[1]);g.stroke()}}
+    if(wled(f)){
+      // Lichterkette: haengt in zwei Boegen durch, einzelne Lichter glitzern
+      const N=48;g.strokeStyle='#ffffff14';g.lineWidth=.012*M;g.beginPath();
+      const pk=i=>{const u=i/(N-1),s=Math.sin(Math.PI*(u*2%1));return P([o[0]-2.6+5.2*u,o[1]-.22*s,o[2]])};
+      for(let i=0;i<N;i++){const q=pk(i);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.stroke();
+      if(d>.01)for(let i=0;i<N;i++){const q=pk(i),t=performance.now()/520+i*.37+f.id*5.3,k=Math.sin(Math.floor(t)*12.9898+i*78.233)*43758.5453,hell=k-Math.floor(k)<.18?1-(t%1):0,r=(.03+.03*hell)*q[2];
+        g.fillStyle=farbe(.18*d);g.beginPath();g.arc(q[0],q[1],r*2.6,0,7);g.fill();g.fillStyle=hell>.05?`rgba(255,255,255,${(.4+.6*hell)*d})`:farbe(.9*d);g.beginPath();g.arc(q[0],q[1],r*.7,0,7);g.fill()}}
     else if(d>.01){
       if(kann(f,'pan')||kann(f,'tilt')){const p=b.pan*Math.PI/180,t=b.tilt*Math.PI/180;strahl([Math.sin(t)*Math.sin(p),um*Math.cos(t),Math.sin(t)*Math.cos(p)],.75*d,.045)}
       else if(kann(f,'rotation')){b.w=(b.w||0)+b.rot*.05;for(let i=0;i<10;i++){const a=b.w+i*Math.PI/5,n=i%2?.55:1.05;if(getrennt(typ(f))){nur=i%3;if([b.r,b.g,b.b][nur]<.05)continue}strahl([Math.sin(n)*Math.sin(a),um*Math.cos(n),Math.sin(n)*Math.cos(a)],.4*d,.018)}nur=-1}
@@ -299,7 +305,7 @@ function patch(){
     h('div',{id:'band',role:'img','aria-label':'Belegte DMX-Adressen'},l.filter(f=>!wled(f)).map(f=>{const k=konflikt(f);return h('i',{class:k&&!gleich(f,k)?'doppelt':null,style:`left:${(f.address-1)/5.12}%;width:${kanaele(f).length/5.12}%`,title:f.name})})),
     h('div',{class:'reihe leise',style:'justify-content:space-between'},h('span',{},'1'),h('span',{},'512')),
     h('ul',{class:'liste'},l.map((f,i)=>{const k=konflikt(f);return h('li',{},
-      h('div',{},h('div',{},f.name),h('div',{class:'leise'},h('span',{class:'adr'},wled(f)?f.host+', '+f.leds+' LEDs':f.address+(ende(f)>f.address?' bis '+ende(f):'')),' · '+typ(f).name),
+      h('div',{},h('div',{},f.name),h('div',{class:'leise'},h('span',{class:'adr'},wled(f)?f.host+', LED '+(f.start||1)+' bis '+((f.start||1)+f.leds-1):f.address+(ende(f)>f.address?' bis '+ende(f):'')),' · '+typ(f).name),
         k&&h('div',{class:gleich(f,k)?'leise':'fehler'},gleich(f,k)?'Gleiche Adresse wie '+k.name+', beide machen dasselbe':'Adressen überschneiden sich mit '+k.name)),
       h('button',{class:'klein',disabled:!i,'aria-label':f.name+' nach links',onclick:()=>schieb(i,-1)},'↑'),
       h('button',{class:'klein',disabled:i===l.length-1,'aria-label':f.name+' nach rechts',onclick:()=>schieb(i,1)},'↓'),
@@ -315,8 +321,8 @@ function typwahl(f){const t=h('select',{},rig.types.map(x=>h('option',{value:x.i
   const fuelle=()=>m.replaceChildren(...(rig.types.find(x=>x.id===t.value).modes||[]).map((x,i)=>h('option',{value:i,selected:i===(f.mode||0)&&t.value===f.type},x.name||x.channels.length+' Kanäle')));
   fuelle();return{t,m,fuelle}}
 const vonTyp=t=>rig.types.find(x=>x.id===t.value);
-function wledFelder(f){const host=h('input',{value:f.host||'',placeholder:'192.168.1.60',inputmode:'decimal',pattern:'\\d+\\.\\d+\\.\\d+\\.\\d+',title:'IP-Adresse, zum Beispiel 192.168.1.60'}),leds=zahl(f.leds||60,1,1000);
-  return{host,leds,e:h('div',{class:'zwei'},feld('IP-Adresse',host),feld('Anzahl LEDs',leds))}}
+function wledFelder(f){const host=h('input',{value:f.host||'',placeholder:'192.168.1.60',inputmode:'decimal',pattern:'\\d+\\.\\d+\\.\\d+\\.\\d+',title:'IP-Adresse, zum Beispiel 192.168.1.60'}),leds=zahl(f.leds||60,1,1000),start=zahl(f.start||1,1,3000);
+  return{host,leds,start,e:h('div',{},h('div',{class:'drei'},feld('IP-Adresse',host),feld('Erste LED',start),feld('Anzahl LEDs',leds)),h('p',{class:'leise'},'Hängen mehrere Ketten an einem Controller, lege je Kette ein Fixture an. Die zweite Kette beginnt nach der letzten LED der ersten.'))}}
 function neuesFixture(){
   const f={type:rig.types[0].id,mode:0},{t,m,fuelle}=typwahl(f),name=h('input',{value:rig.types[0].name,maxlength:30,required:true}),zahlE=zahl(1,1,32-rig.fixtures.length),adr=zahl(1,1,512),w=wledFelder({});
   const laenge=()=>vonTyp(t).wled?0:vonTyp(t).modes[m.value].channels.length,vorschlag=()=>{adr.value=frei(laenge()*(+zahlE.value||1))};
@@ -325,7 +331,7 @@ function neuesFixture(){
   t.onchange=()=>{fuelle();name.value=vonTyp(t).name;passe();vorschlag()};m.onchange=zahlE.onchange=vorschlag;passe();vorschlag();
   dialog('Fixture hinzufügen',[feld('Fixture Type',t),dmx,w.e,feld('Name',name)],
     async fehl=>{const n=kopie(rig),x=!!vonTyp(t).wled,z=x?1:+zahlE.value;let id=Math.max(0,...n.fixtures.map(x=>x.id));
-      for(let i=0;i<z;i++){const g={id:++id,name:name.value.trim()+(z>1?' '+(i+1):''),type:t.value};n.fixtures.push(x?{...g,host:w.host.value.trim(),leds:+w.leds.value}:{...g,mode:+m.value,address:+adr.value+i*laenge()})}return speichere(n,fehl)})}
+      for(let i=0;i<z;i++){const g={id:++id,name:name.value.trim()+(z>1?' '+(i+1):''),type:t.value};n.fixtures.push(x?{...g,host:w.host.value.trim(),start:+w.start.value,leds:+w.leds.value}:{...g,mode:+m.value,address:+adr.value+i*laenge()})}return speichere(n,fehl)})}
 const komma=(v,min,max)=>h('input',{type:'number',value:v,min,max,step:.1,required:true,inputmode:'decimal'});
 function fixture(f){
   const{t,m,fuelle}=typwahl(f),name=h('input',{value:f.name,maxlength:30,required:true}),adr=zahl(f.address||1,1,512),w=wledFelder(f),p=platz(f);
@@ -338,7 +344,7 @@ function fixture(f){
   dialog(f.name,[feld('Name',name),feld('Fixture Type',t),dmx,w.e,lagek,
       h('details',{},h('summary',{},'Platz in der 3D-Ansicht'),h('div',{class:'drei'},feld('Rechts (m)',xyz[0]),feld('Höhe (m)',xyz[1]),feld('Nach vorne (m)',xyz[2])),h('label',{class:'haken'},ha,'Hängt kopfüber'))],
     async fehl=>{const n=kopie(rig),x=n.fixtures.find(y=>y.id===f.id),o=xyz.map(e=>+e.value);Object.assign(x,{name:name.value.trim(),type:t.value});
-      if(vonTyp(t).wled)Object.assign(x,{host:w.host.value.trim(),leds:+w.leds.value});else Object.assign(x,{mode:+m.value,address:+adr.value,panInvert:pi.checked,tiltInvert:ti.checked,panOffset:+po.value,tiltOffset:+to.value});
+      if(vonTyp(t).wled)Object.assign(x,{host:w.host.value.trim(),start:+w.start.value,leds:+w.leds.value});else Object.assign(x,{mode:+m.value,address:+adr.value,panInvert:pi.checked,tiltInvert:ti.checked,panOffset:+po.value,tiltOffset:+to.value});
       if(o.some((v,i)=>v!==p[i]))x.pos=o;x.hanging=ha.checked;return speichere(n,fehl)},
     fehl=>h('button',{type:'button',class:'weg',onclick:async()=>{const n=kopie(rig);n.fixtures=n.fixtures.filter(y=>y.id!==f.id);wahl.delete(f.id);if(await speichere(n,fehl))$('#dlg').close()}},'Entfernen'))}
 
@@ -378,7 +384,7 @@ function neuerTyp(){
   const s=h('select',{},VORLAGEN.map((v,i)=>h('option',{value:'v'+i},v[0])),rig.types.map((t,i)=>h('option',{value:'t'+i},'Kopie von '+t.name)));
   dialog('Neuer Fixture Type',[feld('Womit anfangen?',s),h('p',{class:'leise'},'Danach kannst du alles anpassen.')],async()=>{
     const i=+s.value.slice(1);let t;
-    if(s.value[0]==='t'){t=kopie(rig.types[i]);t.name+=' Kopie'}else{const v=VORLAGEN[i];t=v[2]?{name:'',role:v[1],modes:[{name:'',channels:ch(v[2])}]}:{name:'WLED-Streifen',role:v[1],wled:true};if(v[1]==='mover'){t.pan=540;t.tilt=180}}
+    if(s.value[0]==='t'){t=kopie(rig.types[i]);t.name+=' Kopie'}else{const v=VORLAGEN[i];t=v[2]?{name:'',role:v[1],modes:[{name:'',channels:ch(v[2])}]}:{name:'WLED-Lichterkette',role:v[1],wled:true};if(v[1]==='mover'){t.pan=540;t.tilt=180}}
     t.id="t"+Date.now().toString(36);typBearbeiten(t,true);return false})}
 function typBearbeiten(orig,neu){
   const t=kopie(orig),benutzt=rig.fixtures.filter(f=>f.type===t.id);if(t.wled)t.modes=[];const umzug=t.modes.map((_,i)=>i);

@@ -78,6 +78,7 @@ int main() {
   SOLL(lies(w)); SOLL(rig.f[0].leds == 150 && rig.f[0].ip == 0xC0A8013Cu && rig.f[0].rolle == 5 && rig.f[1].rolle == 6);
   { uint8_t q[513] = {}; Zustand v; v.dim = 1; rechne(rig.f[1], v, q); SOLL(q[200] == 0); v.nebel = 1; rechne(rig.f[1], v, q); SOLL(q[200] == 255); }
   SOLL(!lies(ersetze(w, "192.168.1.60", "wled.local"))); SOLL(!lies(ersetze(w, "150", "0")));
+  SOLL(lies(w) && rig.f[0].ab == 0); SOLL(lies(ersetze(w, "\"leds\":150", "\"start\":201,\"leds\":200")) && rig.f[0].ab == 200 && rig.f[0].leds == 200); SOLL(!lies(ersetze(w, "\"leds\":150", "\"start\":0,\"leds\":200")));
 
   // Live-Anweisung: nur genannte Felder aendern sich, Unsinn wird begrenzt oder ignoriert
   JsonDocument j; Zustand l; l.r = 0.3f; l.b = 0.2f;

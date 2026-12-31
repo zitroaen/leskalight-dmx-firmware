@@ -75,6 +75,9 @@ int main() {
     for (int pal = 0; pal < s.paletten; pal++) { Automatik e; e.starte(&s, 21 + pal); e.wahl.palette = pal; e.wahl.wechsel = 8;
       for (double b = 0; b < 400; b += .05) { Teil q = (Teil)(1 + (int)(b / 32) % 4); e.schritt(b, 124, q, false, .6f, .6f, .6f); Zustand z = e.lampe(h, 0, 1); int n = (z.r > 0) + (z.g > 0) + (z.b > 0); SOLL(n <= 1); farbe[0] += z.r > 0; farbe[1] += z.g > 0; farbe[2] += z.b > 0; } }
     printf("Hellball rot %d gruen %d blau %d\n", farbe[0], farbe[1], farbe[2]); for (int x : farbe) SOLL(x > 2000); }
+  // Glitzern: passende Menge, ohne Menge nichts
+  { int an = 0, viel = 0; for (int l = 0; l < 200; l++) for (int t = 0; t < 20000; t += 50) { SOLL(glitzer(l, t, 0) == 0); an += glitzer(l, t, .3f) > 0; viel += glitzer(l, t, .7f) > 0; }
+    printf("Glitzern %.1f und %.1f %%\n", an / 800., viel / 800.); SOLL(an > 2000 && an < 6000 && viel > 2 * an); }
   // Strobe: ganze Zahl je Schlag, beginnt auf dem Schlag, hoechstens 12 je Sekunde
   for (float bpm : {70, 90, 128, 165, 200}) { int n = 0; bool v = false; double bps = bpm / 60; for (double b = 0; b < 16; b += 0.001) { bool an = strobe(b, bps); n += an && !v; v = an; }
     SOLL(n % 16 == 0 && n / 16. * bps <= 12.01 && n / 16. * bps > 5.9 && strobe(3, bps)); }

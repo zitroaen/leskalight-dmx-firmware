@@ -58,7 +58,7 @@ bool nebelAuto = false;           // Nebel beim Drop
 char titel[64] = "", interpret[64] = "";
 struct Farbpunkt { uint8_t r, g, b; };
 const int WLED_PUNKTE = 24;       // so viele gedachte Lampen je Streifen, dazwischen wird gemischt
-struct Streifen { uint32_t ip; int leds; Farbpunkt p[WLED_PUNKTE]; };
+struct Streifen { uint32_t ip; int leds, ab; float funkeln, hell; Farbpunkt p[WLED_PUNKTE]; };
 Streifen streifen[8]; int streifenN = 0; volatile uint32_t bildNr = 0;
 double sek() { return esp_timer_get_time() / 1e6; }
 
@@ -143,13 +143,15 @@ void rechneShow() {
 // Ein WLED-Streifen ist eine Reihe gedachter Lampen. Bei Handbetrieb, Tasten und "Finden" leuchtet er einfarbig.
 void maleStreifen(const Fixture &f, const Zustand &z, int nr, int n) {
   if (streifenN >= 8) return;
-  Streifen &s = streifen[streifenN++]; s.ip = f.ip; s.leds = f.leds;
+  Streifen &s = streifen[streifenN++]; s.ip = f.ip; s.leds = f.leds; s.ab = f.ab; s.hell = 0;
   bool show = modus == AUTO && !findeId && !blitzTaste && !strobeTaste && !blackout;
+  // Je lebhafter die Musik, desto mehr einzelne LEDs glitzern
+  s.funkeln = !show ? z.funkeln : fmaxf(z.funkeln, automatik.teil == T_DROP ? 0.7f : automatik.teil == T_AUFBAU ? 0.45f : automatik.teil == T_GROOVE ? 0.3f : 0.12f);
   for (int p = 0; p < WLED_PUNKTE; p++) {
     Zustand x = z;
     if (show) { x = automatik.lampe(f, nr * WLED_PUNKTE + p, n * WLED_PUNKTE); x.dim *= master; }
     auto ton = [&](float v) { v = grenze(v * x.dim, 0, 1); return (uint8_t)(v * v * 255 + 0.5f); };   // quadratisch, sonst wirken dunkle Werte zu hell
-    s.p[p] = {ton(x.r), ton(x.g), ton(x.b)};
+    s.p[p] = {ton(x.r), ton(x.g), ton(x.b)}; s.hell = fmaxf(s.hell, grenze(x.dim, 0, 1));
   }
 }
 

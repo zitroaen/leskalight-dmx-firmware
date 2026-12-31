@@ -32,7 +32,7 @@ struct Fixture {
   float panTempo, tiltTempo;                                // Grad je Sekunde, so schnell folgen die Motoren
   bool panUmkehr, tiltUmkehr;
   bool getrennt;                                            // eigene Punkte je Farbe, mischt nicht
-  uint32_t ip; int leds;                                    // WLED-Geraet statt DMX, leds = 0 heisst DMX
+  uint32_t ip; int leds, ab;                                // WLED-Geraet statt DMX, leds = 0 heisst DMX. ab: erste LED, ab 0
   uint32_t kann;                                            // Bit je Funktion
   Kanal k[MAX_KANAELE];
   uint8_t fxKanal[EFFEKTE], fxWert[EFFEKTE];                // Kanal ab 1 (0 = kann er nicht) und Wert je Effekt
@@ -107,6 +107,8 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
       f.leds = x["leds"] | 0;
       if (sscanf(x["host"] | "", "%u.%u.%u.%u%c", &a, &b, &c, &e, &rest) != 4 || a > 255 || b > 255 || c > 255 || e > 255) { snprintf(fehler, n, "%.40s: IP-Adresse fehlt, zum Beispiel 192.168.1.60", name); return false; }
       if (f.leds < 1 || f.leds > 1000) { snprintf(fehler, n, "%.40s: 1 bis 1000 LEDs", name); return false; }
+      f.ab = (x["start"] | 1) - 1;
+      if (f.ab < 0 || f.ab + f.leds > 3000) { snprintf(fehler, n, "%.40s: Erste LED muss zwischen 1 und %d liegen", name, 3001 - f.leds); return false; }
       f.ip = a << 24 | b << 16 | c << 8 | e;
       f.kann = 1u << F_RED | 1u << F_GREEN | 1u << F_BLUE;
       rig.anzahl++; continue;
