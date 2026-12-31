@@ -24,9 +24,11 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 #unter em{display:block;font-style:normal;font-size:3.4vh;line-height:1.4;color:#c6cad8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .3vh 1.5vh #000}
 #zeilen{position:absolute;left:calc(11vw + 56vh);right:4vw;top:12vh;bottom:5vh;overflow:hidden}
 #zeilen div{font-weight:700;line-height:1.16;text-shadow:0 .4vh 2vh #000,0 0 .6vh #000;-webkit-transform-origin:0 0;transform-origin:0 0}
-#t0{height:6vh;font-size:4.4vh;color:#7f869c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t0{height:6vh;font-size:4.4vh;color:#b4bacb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #t1{margin-top:4vh;min-height:23vh;font-size:9.6vh}#t1.lang{font-size:7.4vh}
-#t2,#t3{font-size:5.2vh;color:#b9bed0;margin-top:3vh}#t3{color:#7f869c;margin-top:2vh}
+#zeilen.gross #t1{font-size:11.8vh}#zeilen.gross #t1.lang{font-size:9vh}#zeilen.gross #t2,#zeilen.gross #t3{font-size:6.2vh}
+#zeilen.klein #t1{font-size:7.6vh}#zeilen.klein #t1.lang{font-size:6.2vh}
+#t2,#t3{font-size:5.2vh;color:#e1e5f2;margin-top:3vh}#t3{color:#b4bacb;margin-top:2vh}
 #zeilen div#glatt{position:absolute;left:0;right:0;top:0;font-size:5vh;font-weight:600;line-height:1.45;white-space:pre-wrap}
 #warte{position:absolute;left:0;width:60%;top:19vh;height:1.4vh;border-radius:1vh;background:rgba(255,255,255,.2)}
 #warte i{display:block;height:100%;border-radius:1vh;background:#fff;width:0}
@@ -102,6 +104,7 @@ function hole(){
 function fehl(t){if(++fehler<4)return;d=null;an($('koppeln'),true);txt($('kp'),t);txt($('kc'),'');txt($('kh'),'Ich versuche es weiter.')}
 
 // ---------- Bewegung ----------
+var kraft=1,wucht=1;                                       // Staerke und Bewegung aus dem Lichtpult
 var N=16,laut=[],spitze=[],farbe=[[255,60,160],[40,120,255],[60,255,210]],bass=0,schub=0,puls=0,phase=0,maxi=.35;
 for(i=0;i<N;i++){laut.push(0);spitze.push(0)}
 function hoere(jetzt,dt){
@@ -116,12 +119,15 @@ function hoere(jetzt,dt){
     laut[i]+=(z-laut[i])*Math.min(1,dt*(z>laut[i]?28:7));
     maxi=Math.max(.3,maxi*(1-dt*.01),laut[i]);spitze[i]=Math.max(laut[i],spitze[i]-dt*.35)}
   var b=(laut[0]+laut[1]+laut[2])/3/maxi;schub+=(Math.max(0,b-bass)*4-schub)*Math.min(1,dt*12);bass+=(b-bass)*Math.min(1,dt*10);
-  phase+=dt*(spielt?.35+.9*(d.energy||.4)+bass*.8:.12);
+  var S=d&&d.set||{},w0=S.bewegung==='wild'?2:S.bewegung==='ruhig'?.4:1;kraft=(S.staerke||75)/75;wucht=S.bewegung==='wild'?1.6:S.bewegung==='ruhig'?.5:1;
+  phase+=w0*dt*(spielt?.35+.9*(d.energy||.4)+bass*.8:.12);
   // Farben der Lampen weich uebernehmen
-  var f=d&&d.colors&&d.colors.length?d.colors:null;if(!f&&d&&d.cover&&d.cover.length)f=d.cover.map(function(h){return[parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)]});
+  var f=S.farben!=='cover'&&d&&d.colors&&d.colors.length?d.colors:null;
+  if(S.farben==='bunt'){f=[];for(i=0;i<3;i++){var hu=(jetzt/12000+i/3.6)%1*6;f.push([255*klemme(Math.abs(hu-3)-1),255*klemme(2-Math.abs(hu-2)),255*klemme(2-Math.abs(hu-4))])}}
+  if(!f&&d&&d.cover&&d.cover.length)f=d.cover.map(function(h){return[parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)]});
   if(f)for(i=0;i<3;i++){var q=f[Math.floor(i*f.length/3)%f.length];for(var k=0;k<3;k++)farbe[i][k]+=(q[k]-farbe[i][k])*Math.min(1,dt*3)}}
 // Zwischen zwei Lampenfarben mischen, ohne dass Gegenfarben grau werden
-function mix(t,a,h){t=klemme(t)*2;var i=t>=1?1:0,u=t-i,p=farbe[i],q=farbe[i+1],r=[0,1,2].map(function(k){return p[k]+(q[k]-p[k])*u}),hi=Math.max(r[0],r[1],r[2],1),ab=Math.min(r[0],r[1],r[2])*Math.min(1,4*u*(1-u))*.85,f=hi/Math.max(1,hi-ab);h=h||0;function m(k){return Math.round(Math.min(255,(r[k]-ab)*f*(1-h)+255*h))}return'rgba('+m(0)+','+m(1)+','+m(2)+','+a+')'}
+function mix(t,a,h){t=klemme(t)*2;var i=t>=1?1:0,u=t-i,p=farbe[i],q=farbe[i+1],r=[0,1,2].map(function(k){return p[k]+(q[k]-p[k])*u}),hi=Math.max(r[0],r[1],r[2],1),ab=Math.min(r[0],r[1],r[2])*Math.min(1,4*u*(1-u))*.85,f=hi/Math.max(1,hi-ab);h=h||0;function m(k){return Math.round(Math.min(255,(r[k]-ab)*f*(1-h)+255*h))}return'rgba('+m(0)+','+m(1)+','+m(2)+','+Math.min(1,a*kraft)+')'}
 
 // ---------- Bilder ----------
 var c=$('c'),g=c.getContext('2d'),W=640,H=360;
@@ -145,8 +151,8 @@ var BILD={
       g.strokeStyle=mix(t,.35+.6*v,.25*v);g.beginPath();g.moveTo(mx+x*r,my+y*r);g.lineTo(mx+x*l,my+y*l);g.stroke()}
     g.globalCompositeOperation='source-over'},
   nebel:function(){
-    g.globalCompositeOperation='lighter';
-    for(var i=0;i<6;i++){var r=H*(.42+.3*laut[(i*3)%N]/maxi+.1*puls),x=W*(.5+.42*Math.sin(phase*(.31+i*.07)+i*2.1)),y=H*(.5+.36*Math.cos(phase*(.27+i*.05)+i*1.3)),s=g.createRadialGradient(x,y,0,x,y,r),a=.26+.3*laut[(i*3)%N]/maxi;
+    g.globalCompositeOperation='screen';                    // hellt auf, ohne zu Weiss auszubrennen
+    for(var i=0;i<6;i++){var r=H*(.48+.36*wucht*laut[(i*3)%N]/maxi+.12*wucht*puls),x=W*(.5+.42*Math.sin(phase*(.31+i*.07)+i*2.1)),y=H*(.5+.36*Math.cos(phase*(.27+i*.05)+i*1.3)),s=g.createRadialGradient(x,y,0,x,y,r),a=Math.min(.75,.42+.35*wucht*laut[(i*3)%N]/maxi+.12*wucht*puls);
       s.addColorStop(0,mix(i/5,a));s.addColorStop(.5,mix(i/5,a*.4));s.addColorStop(1,mix(i/5,0));g.fillStyle=s;g.fillRect(x-r,y-r,2*r,2*r)}
     g.globalCompositeOperation='source-over'},
   aus:function(){}};
@@ -168,7 +174,9 @@ function zeige(l,jetzt){
   var p=m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0;
   $('lauf').style.width=m&&m.duration&&l.art!=='aus'?Math.min(100,p/m.duration/10)+'%':'0';
   if(l.art==='karaoke')singe(l,p+250,m)}
+var schrift='';
 function singe(l,p,m){
+  var g0=d&&d.set.schrift||'normal';if(g0==='normal')g0='';if(g0!==schrift){schrift=g0;$('zeilen').className=g0}
   var L=text.lines,i=-1,k,vor='',nach='',danach='',s;
   if(l.karaoke==='glatt'){  // Text ohne Zeiten wandert mit dem Titel nach oben
     if(textStand!=='g'+text.key){textStand='g'+text.key;txt($('t0'));txt($('t1'));txt($('t2'));txt($('t3'));txt($('glatt'),text.plain);$('warte').style.display='none'}
@@ -179,7 +187,7 @@ function singe(l,p,m){
   var leer=i<0||!L[i][1],von=i<0?0:L[i][0],w=leer&&n>=0&&L[n][0]-von>4000;s=text.key+'|'+i+'|'+w;
   if(s!==textStand){textStand=s;txt($('glatt'));var vorher1=$('t1')._t;txt($('t0'),vor);setz($('t1'),leer?'':L[i][1]);setz($('t2'),nach);setz($('t3'),danach);$('warte').style.display=w?'block':'none';
     // Klasse kurz abnehmen und neu setzen, damit die Bewegung wieder von vorn beginnt
-    if($('t1')._t!==vorher1){var Z=$('zeilen');Z.className='';void Z.offsetWidth;Z.className='neu'}}
+    if($('t1')._t!==vorher1){var Z=$('zeilen');Z.className=schrift;void Z.offsetWidth;Z.className=schrift+' neu'}}
   if(w)$('wb').style.width=Math.max(0,100-(p-von)/(L[n][0]-von)*100)+'%'}
 function setz(e,t){txt(e,t);e.className=t.length>40?'lang':''}
 var vorher=uhr();
@@ -189,7 +197,7 @@ function male(){
   if(jetzt-vorher<25)return;vorher=jetzt;                  // rund 30 Bilder je Sekunde schont den Fernseher
   hoere(jetzt,dt);var l=lies(jetzt);zeige(l,jetzt);
   g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);if(schwarz(jetzt))return;
-  g.globalAlpha=l.art==='karaoke'?.6:l.art==='cover'?.75:1;
+  g.globalAlpha=Math.min(1,l.art==='karaoke'?.55+.25*(kraft>1?1:kraft):l.art==='cover'?.9:1);
   if(l.visual==='kreis'){var vh=H/100;l.art==='cover'?BILD.kreis(.08*W+31*vh,H/2,29*vh,.32):l.art==='karaoke'?BILD.kreis(.05*W+28*vh,40*vh,26*vh,.2):BILD.kreis(W/2,H/2,H*.24)}
   else BILD[l.visual]();g.globalAlpha=1}
 

@@ -32,7 +32,17 @@ _LOGGER = logging.getLogger(__name__)
 SEITE = Path(__file__).parent / "frontend" / "tv.html"
 INHALT = ("auto", "cover", "karaoke", "visual")
 VISUAL = ("wechsel", "spektrum", "wellen", "kreis", "nebel", "aus")
-EINSTELLUNG = vol.Schema({vol.Optional("inhalt"): vol.In(INHALT), vol.Optional("visual"): vol.In(VISUAL)})
+EINSTELLUNG = vol.Schema(
+    {
+        vol.Optional("inhalt"): vol.In(INHALT),
+        vol.Optional("visual"): vol.In(VISUAL),
+        vol.Optional("staerke"): vol.All(vol.Coerce(int), vol.Range(10, 100)),
+        vol.Optional("bewegung"): vol.In(("ruhig", "normal", "wild")),
+        vol.Optional("farben"): vol.In(("lampen", "cover", "bunt")),
+        vol.Optional("schrift"): vol.In(("klein", "normal", "gross")),
+    }
+)
+VORGABE = {"inhalt": "auto", "visual": "wechsel", "staerke": 75, "bewegung": "normal", "farben": "lampen", "schrift": "normal"}
 WARTEZEIT, VORAUS = 600, 3_000_000
 BROWSER, AUS = "com.webos.app.browser", ("off", "unavailable", "unknown")
 
@@ -66,9 +76,9 @@ class Fernseher:
         self._fehler = ""
 
     @property
-    def einstellung(self) -> dict[str, str]:
+    def einstellung(self) -> dict[str, Any]:
         """Was der Fernseher zeigt."""
-        return {"inhalt": "auto", "visual": "wechsel"} | self._z.merk.get("tv", {})
+        return VORGABE | self._z.merk.get("tv", {})
 
     def _raeume_auf(self) -> None:
         jetzt = time.monotonic()
@@ -163,7 +173,7 @@ class Fernseher:
         self._da.clear()
         await self._befehl(hass, geraet, "system.launcher/close", {"id": BROWSER})
 
-    async def stelle(self, neu: dict[str, str]) -> None:
+    async def stelle(self, neu: dict[str, Any]) -> None:
         """Anzeige ändern."""
         await self._z.merke(tv=self.einstellung | neu)
 

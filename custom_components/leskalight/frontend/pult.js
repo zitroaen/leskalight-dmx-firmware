@@ -45,7 +45,8 @@ h2{font-size:.92rem;font-weight:600;color:var(--leise);margin:.9rem 0 .4rem}h2:f
 .pult.karaoke{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"buehne" "lied"}.karaoke .tasten,.karaoke .fader{display:none}.karaoke .text{font-size:clamp(1.5rem,5.4vw,4.4rem)}
 .musik i{background:linear-gradient(0deg,#1f6f8a,#54c7ec)}.licht{grid-area:licht}.musik{grid-area:musik}
 dialog{border:0;border-radius:1.2rem;background:var(--karte);color:var(--text);width:min(44rem,94vw);max-height:92vh;overflow:auto;padding:1.2rem}dialog::backdrop{background:#000a}
-.tv .kopf{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.8rem}.tv .kopf b{font-size:1.4rem}.tv h2{margin:1.1rem 0 .5rem}.tv .stark{background:var(--akz);color:#1d1400;font-weight:600}.tv>.stark{width:100%;min-height:3.6rem}.tv .rot{color:#ff8c81;margin:.7rem 0 0}.tv .neu{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:var(--el);border-radius:.8rem;padding:.7rem 1rem;margin-top:.8rem}.tv .neu b{font-size:1.3rem}.tv>.leise{margin:1.2rem 0 .8rem}.tv .gitter{grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))}
+.tv .kopf{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.8rem}.tv .kopf b{font-size:1.4rem}.tv h2{margin:1.1rem 0 .5rem}.tv .stark{background:var(--akz);color:#1d1400;font-weight:600}.tv>.stark{width:100%;min-height:3.6rem}.tv .rot{color:#ff8c81;margin:.7rem 0 0}.tv .neu{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:var(--el);border-radius:.8rem;padding:.7rem 1rem;margin-top:.8rem}.tv .neu b{font-size:1.3rem}.tv input[type=range]{width:100%;height:2.6rem;margin:0;accent-color:var(--akz)}.tv .zahl{display:flex;justify-content:space-between}.neben{display:grid;grid-template-columns:1fr 1fr;gap:0 1.2rem}.tv .neben .gitter{grid-template-columns:repeat(3,1fr)}@media(max-width:40rem){.neben{grid-template-columns:1fr}}
+.tv>.leise{margin:1.2rem 0 .8rem}.tv .gitter{grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))}
 @media(max-width:62rem),(orientation:portrait){.pult{grid-template-columns:minmax(0,1fr) 4.6rem 4.6rem;grid-template-rows:minmax(9rem,32%) auto minmax(0,1fr);grid-template-areas:"buehne buehne buehne" "lied lied lied" "tasten licht musik"}}
 @media(max-width:40rem){.pult{gap:.5rem;grid-template-columns:minmax(0,1fr) 3.2rem 3.2rem}.pads{grid-template-columns:repeat(2,1fr)}.tempo{grid-column:auto}.mitnebel .tempo{grid-column:span 2}.pads button{min-height:3.8rem;font-size:.95rem}.lied img{width:3.6rem;height:3.6rem}.knoepfe{flex-wrap:wrap}.knoepfe button{padding:.3rem;font-size:.9rem;flex:1 1 28%}.knoepfe .breit{flex:1 1 38%}.fader{font-size:.8rem}}
 @media(max-height:46rem) and (orientation:landscape){.pads button{min-height:4rem}.lied img{width:4rem;height:4rem}}
@@ -105,6 +106,10 @@ class Lichtpult extends HTMLElement{
   fernseher(){
     const d=h('dialog',{class:'tv','aria-label':'Fernseher'}),kopf=h('div',{class:'leise'}),start=h('button',{class:'stark'}),fehl=h('p',{class:'rot',role:'alert'}),neu=h('div'),hand=h('div',{class:'leise'}),weg=h('button',{onclick:()=>frage({forget:true})},'Kopplung aufheben');let s=null,offen=true;
     const wahl=(name,feld,werte)=>h('div',{},h('h2',{},name),h('div',{class:'gitter'},werte.map(([w,t])=>{const b=h('button',{class:'wahl',onclick:()=>{if(s)s.set[feld]=w;mal();frage({set:{[feld]:w}})}},t);teile.push(()=>b.setAttribute('aria-pressed',!!s&&s.set[feld]===w));return b}))),teile=[];
+    // Staerke: beim Ziehen hoechstens viermal je Sekunde senden
+    const prozent=h('span'),balken=h('input',{type:'range',min:10,max:100,step:5,'aria-label':'Stärke'}),regler=h('div',{},h('h2',{class:'zahl'},'Stärke',prozent),balken);let uhr,zieht=0;
+    balken.addEventListener('input',()=>{const v=+balken.value;zieht=Date.now();if(s)s.set.staerke=v;prozent.textContent=v+' %';clearTimeout(uhr);uhr=setTimeout(()=>frage({set:{staerke:v}}),200)});
+    teile.push(()=>{if(s&&Date.now()-zieht>1500){balken.value=s.set.staerke;prozent.textContent=s.set.staerke+' %'}});
     const mal=()=>{teile.forEach(f=>f());if(!s)return;kopf.textContent=s.starting?'Startet, das kann bis zu einer Minute dauern …':s.online?'Läuft auf dem Fernseher':'Läuft gerade nicht';
       start.hidden=!s.control;start.disabled=s.starting;start.textContent=s.online?'Auf dem Fernseher beenden':s.starting?'Startet …':'Auf dem Fernseher starten';start.onclick=()=>{const w=!s.online;if(w)s.starting=true;mal();frage({run:w})};
       fehl.textContent=s.error||'';fehl.hidden=!s.error;weg.hidden=!s.paired;
@@ -113,7 +118,9 @@ class Lichtpult extends HTMLElement{
     const frage=async n=>{try{s=await this.ruf({type:'leskalight/tv',...n})}catch(e){if(s){s.starting=false;s.error=e.message}else kopf.textContent=e.message}mal()};
     d.append(h('div',{class:'kopf'},h('div',{},h('b',{},'Fernseher'),kopf),h('button',{'aria-label':'Schließen',onclick:()=>d.close()},'Fertig')),start,fehl,neu,
       wahl('Anzeige','inhalt',[['auto','Automatisch'],['cover','Cover'],['karaoke','Karaoke'],['visual','Nur Visualisierung']]),
-      wahl('Visualisierung','visual',[['wechsel','Im Wechsel'],['spektrum','Spektrum'],['wellen','Wellen'],['kreis','Kreis'],['nebel','Farbnebel'],['aus','Aus']]),hand,weg);
+      wahl('Visualisierung','visual',[['wechsel','Im Wechsel'],['spektrum','Spektrum'],['wellen','Wellen'],['kreis','Kreis'],['nebel','Farbnebel'],['aus','Aus']]),regler,
+      h('div',{class:'neben'},wahl('Bewegung','bewegung',[['ruhig','Ruhig'],['normal','Normal'],['wild','Wild']]),wahl('Karaoke-Schrift','schrift',[['klein','Klein'],['normal','Normal'],['gross','Groß']])),
+      wahl('Farben','farben',[['lampen','Wie die Lampen'],['cover','Vom Cover'],['bunt','Bunt']]),hand,weg);
     d.addEventListener('close',()=>{offen=false;d.remove()});d.addEventListener('click',e=>{if(e.target===d)d.close()});this.shadowRoot.append(d);d.showModal();
     (async()=>{while(offen&&this.da){await frage({});await new Promise(r=>setTimeout(r,1500))}})()}
   baue(){
