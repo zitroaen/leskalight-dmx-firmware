@@ -548,3 +548,97 @@ async def test_raumlicht(hass, geraet, hass_ws_client, monkeypatch):
     await asyncio.sleep(0.7)
     assert an[-1].data == {"entity_id": "light.a", "brightness": 90, "color_temp_kelvin": 2700} and aus[-1].data == {"entity_id": "light.b"}
     assert not z.merk["raum_vorher"]
+
+
+async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
+    """Wünsche stehen hinter den anderen Wünschen und vor der Playlist, Umsortieren und Löschen, nie versehentlich ersetzen."""
+    e = await richte_ein(hass, geraet)
+    z = e.runtime_data
+
+    def titel(n, wer="Band", **k):
+        a = SimpleNamespace(name=wer, uri=f"s://artist/{wer}")
+        return SimpleNamespace(**({"uri": f"s://track/{n}", "media_type": "track", "name": n, "version": "", "artists": [a], "album": None, "duration": 200, "available": True} | k))
+
+    class Schlangen:
+        """So verhält sich Music Assistant: „next“ fügt nach dem geladenen Titel ein, verschoben wird erst herausnehmen, dann einsetzen."""
+
+        def __init__(self):
+            self.t = [self.q(f"P{i}") for i in range(300)]
+            self.s = SimpleNamespace(queue_id="q", current_index=80, index_in_buffer=81, ended=False, display_name="Wohnzimmer", state="playing", corrected_elapsed_time=20.0)
+            self.art = []
+
+        def q(self, n):
+            self.nr = getattr(self, "nr", 0) + 1
+            return SimpleNamespace(queue_item_id=f"i{self.nr}", name=n, duration=200, media_item=titel(n))
+
+        def get(self, i):
+            self.s.items = len(self.t)
+            return self.s
+
+        async def get_queue_items(self, q, limit, offset):
+            return self.t[offset : offset + limit]
+
+        async def play_media(self, q, uri, option):
+            self.art.append(option)
+            i = self.s.index_in_buffer + 1
+            self.t[i:i] = [self.q(n) for n in uri.split("/")[-1].split("+")]
+
+        async def move_item(self, q, kennung, um):
+            i = next(k for k, x in enumerate(self.t) if x.queue_item_id == kennung)
+            assert um and i + um > self.s.index_in_buffer and i + um <= len(self.t)
+            x = self.t.pop(i)
+            self.t.insert(i + um, x)
+
+        async def delete_item(self, q, kennung):
+            self.t = [x for x in self.t if x.queue_item_id != kennung]
+
+    class Musik:
+        async def search(self, text, arten, limit):
+            return SimpleNamespace(
+                tracks=[titel("Atemlos", "Anna", version="Karaoke Version"), titel("Atemlos", "Helene"), titel("Atemlos", "Helene", uri="s://track/2"), titel("Weg", available=False)],
+                artists=[], albums=[], playlists=[],
+            )
+
+    schl = Schlangen()
+    p = SimpleNamespace(player_id="w", name="w", current_media=SimpleNamespace(source_id="q"), group_members=[], playback_state="playing")
+    mass = SimpleNamespace(players=Liste([p]), player_queues=schl, music=Musik())
+    monkeypatch.setattr(type(z), "mass", property(lambda s: mass))
+    z.folgt = "w"
+    ws = await hass_ws_client(hass)
+
+    async def frage(typ, **d):
+        await ws.send_json_auto_id({"type": f"leskalight/{typ}"} | d)
+        r = await ws.receive_json()
+        return r["result"] if r["success"] else r["error"]["message"]
+
+    def kommt(n=8):
+        return [x.name for x in schl.t[81 : 81 + n]]
+
+    r = await frage("search", text="atemlos")
+    assert [(t["title"], t["artist"]) for t in r["tracks"]] == [("Atemlos", "Helene"), ("Atemlos", "Anna")]
+    for n in ("A", "B", "C"):
+        r = await frage("queue_do", action="add", uri=f"s://track/{n}")
+    assert kommt() == ["P81", "A", "B", "C", "P82", "P83", "P84", "P85"] and schl.art == ["next"] * 3 and len(r["ids"]) == 1
+    await frage("queue_do", action="add", uri="s://track/N", where="next")
+    await frage("queue_do", action="add", uri="s://track/D")
+    assert kommt() == ["P81", "N", "A", "B", "C", "D", "P82", "P83"]
+    await frage("queue_do", action="add", uri="s://album/X+Y+Z")
+    assert kommt(10) == ["P81", "N", "A", "B", "C", "D", "X", "Y", "Z", "P82"]
+    l = await frage("queue")
+    assert [x["title"] for x in l["next"][:3]] == ["P81", "N", "A"] and l["current"]["title"] == "P80" and l["played"][-1]["title"] == "P79"
+    assert l["next"][0]["locked"] and not l["next"][1]["locked"] and l["next"][1]["wish"] and not l["next"][9]["wish"]
+    assert len(l["next"]) + len(l["played"]) + 1 + l["more"] <= len(schl.t)
+    ids = {x["title"]: x["id"] for x in l["next"]}
+    await frage("queue_do", action="move", item=ids["D"], after=ids["N"])
+    await frage("queue_do", action="move", item=ids["N"], after=ids["Z"])
+    assert kommt(10) == ["P81", "D", "A", "B", "C", "X", "Y", "Z", "N", "P82"]
+    await frage("queue_do", action="move", item=ids["P90"], after=None)
+    assert kommt(3) == ["P81", "P90", "D"] and ids["P90"] in z.wuensche._ids
+    await frage("queue_do", action="remove", item=ids["P90"])
+    # Ein weit nach hinten gezogener Wunsch zieht die nächsten nicht mit
+    await frage("queue_do", action="move", item=ids["N"], after=ids["P95"])
+    await frage("queue_do", action="add", uri="s://track/E")
+    assert kommt(9) == ["P81", "D", "A", "B", "C", "X", "Y", "Z", "E"]
+    assert "schon dran" in await frage("queue_do", action="move", item=ids["P81"], after=ids["A"])
+    assert "nicht mehr" in await frage("queue_do", action="remove", item="weg")
+    assert schl.art.count("replace") == 0 and schl.art.count("play") == 0

@@ -23,12 +23,19 @@ class Spieler:
         if (m := self._z.mass) is None:
             return None
         if self._z.folgt:
+            if self._z.folgt != self._z.merk.get("player"):  # auch nach einem Neustart ohne Musik noch bekannt
+                self._z.hass.async_create_task(self._z.merke(player=self._z.folgt))
             self._zuletzt = self._z.folgt
+        self._zuletzt = self._zuletzt or self._z.merk.get("player")
         return m.players.get(self._zuletzt) if self._zuletzt else None
 
     def _schlange(self, p: Any) -> Any | None:
         quelle = getattr(p.current_media, "source_id", None) or getattr(p, "active_source", None) or p.player_id
         return self._z.mass.player_queues.get(quelle) or self._z.mass.player_queues.get(p.player_id)
+
+    def schlange(self) -> Any | None:
+        """Warteschlange des Players, zu dem die Show läuft."""
+        return self._schlange(p) if (p := self._player()) else None
 
     def _toene(self, p: Any) -> list[Any]:
         """Alle Player der Gruppe, die Ton ausgeben."""

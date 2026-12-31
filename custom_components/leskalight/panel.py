@@ -17,6 +17,7 @@ from .const import DOMAIN
 from .geraet import GeraetFehler
 from .raumlicht import EINSTELLUNG as RAUM
 from .tv import EINSTELLUNG, Daten, Seite
+from .wuensche import BEFEHL
 
 _LOGGER = logging.getLogger(__name__)
 DATEIEN = Path(__file__).parent / "frontend"
@@ -25,7 +26,7 @@ PFAD = "leskalight-pult"
 
 async def melde_an(hass: HomeAssistant) -> None:
     """Seite und Befehle anmelden."""
-    for befehl in (ws_live, ws_send, ws_music, ws_lyrics, ws_tv, ws_room):
+    for befehl in (ws_live, ws_send, ws_music, ws_lyrics, ws_tv, ws_room, ws_search, ws_browse, ws_queue, ws_queue_do):
         websocket_api.async_register_command(hass, befehl)
     if "frontend" not in hass.config.components:
         return
@@ -182,5 +183,50 @@ async def ws_room(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         if "set" in msg:
             await raum.stelle(msg["set"])
         return raum.auswahl()
+
+    await _antworte(connection, msg["id"], tu())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/search", vol.Required("text"): vol.All(str, vol.Length(min=2, max=120))})
+@websocket_api.async_response
+async def ws_search(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Musik suchen."""
+
+    async def tu() -> dict[str, Any]:
+        return await _zentrale(hass).wuensche.suche(msg["text"])
+
+    await _antworte(connection, msg["id"], tu())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/browse", vol.Optional("uri"): vol.All(str, vol.Length(max=300))})
+@websocket_api.async_response
+async def ws_browse(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Album, Playlist oder Interpret öffnen, ohne Angabe die Startseite."""
+
+    async def tu() -> dict[str, Any]:
+        w = _zentrale(hass).wuensche
+        return await (w.oeffne(msg["uri"]) if "uri" in msg else w.start())
+
+    await _antworte(connection, msg["id"], tu())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/queue"})
+@websocket_api.async_response
+async def ws_queue(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Warteschlange."""
+
+    async def tu() -> dict[str, Any]:
+        return await _zentrale(hass).wuensche.liste()
+
+    await _antworte(connection, msg["id"], tu())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/queue_do", **BEFEHL})
+@websocket_api.async_response
+async def ws_queue_do(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Warteschlange ändern."""
+
+    async def tu() -> dict[str, Any]:
+        return await _zentrale(hass).wuensche.tu(**{k: v for k, v in msg.items() if k not in ("id", "type", "item")} | ({"id": msg["item"]} if "item" in msg else {}))
 
     await _antworte(connection, msg["id"], tu())

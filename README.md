@@ -37,6 +37,12 @@ Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffne
 
 In der Rig-Datei kann `room` den Raum beschreiben, in Metern (x nach rechts, y nach oben, z von der Bühnenwand in den Raum): `box` `[xmin, xmax, Höhe, hinten, vorne]`, `view` `[x, y, z, Abstand, Drehung, Neigung]` und `lines` als Linienzüge für Wände und Möbel. Lichterketten bekommen mit `path` ihren Verlauf als Liste von Punkten.
 
+## Musikwünsche
+
+Über das Notensymbol im Lichtpult lässt sich Musik suchen und mit einem Tipp wünschen. Wünsche stehen direkt nach dem laufenden Lied, neue kommen hinter die bisherigen und vor den Rest der Playlist, oder auf Wunsch als Nächstes. Umsortiert wird am Griff rechts. Sofort spielen oder die Warteschlange ersetzen geht nur über das Menü und mit Nachfrage.
+
+Das Schloss oben rechts schaltet den Gästemodus ein: Dann gibt es nur noch die Musikseite, ohne Licht, Pause und Lautstärke. Zum Beenden das Schloss zwei Sekunden halten.
+
 ## Raumlicht
 
 Über das Lampen-Symbol im Lichtpult leuchten Zimmerlampen aus Home Assistant in den Farben der Show mit, auch über Matter und Thread. Sie blenden bei einem neuen Look über, höchstens alle sechs Sekunden und eine Lampe nach der anderen, damit das Funknetz frei bleibt. Endet die Show, bekommen sie ihren alten Zustand zurück.

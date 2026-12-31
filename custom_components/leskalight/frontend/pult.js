@@ -1,13 +1,14 @@
 // Lichtpult fuer Home Assistant und als App auf dem Home-Bildschirm. Braucht nur "ruf(nachricht)" zum Server.
 import {macheBuehne} from './buehne.js';
+import {macheMusik,STIL} from './musik.js';
 const TEILE={calm:'Ruhig',groove:'Groove',build:'Aufbau',drop:'Drop'};
 const h=(tag,a,...k)=>{const e=document.createElement(tag);for(const[n,v]of Object.entries(a||{}))n.startsWith('on')?e.addEventListener(n.slice(2),v):v!=null&&v!==false&&e.setAttribute(n,v===true?'':v);e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e};
 const svg=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
-const ZEICHEN={vor:'M6 5v14l9-7zM16.5 5h2.5v14h-2.5z',zurueck:'M18 5v14l-9-7zM5 5h2.5v14H5z',spiel:'M7 4.5v15l12.5-7.5z',pause:'M6.5 5h4v14h-4zM13.500 5h4v14h-4z',voll:'M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z',lampe:'M9 21h6v-1.500H9zM12 2a7 7 0 0 0-4 12.700V17.500h8v-2.800A7 7 0 0 0 12 2zM14 13.700V15.500h-4v-1.800a5 5 0 1 1 4 0z',tv:'M3 5h18v12H3zM5 7v8h14V7zM8 19h8v2H8z',menue:'M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z'};
+const ZEICHEN={vor:'M6 5v14l9-7zM16.5 5h2.5v14h-2.5z',zurueck:'M18 5v14l-9-7zM5 5h2.5v14H5z',spiel:'M7 4.5v15l12.5-7.5z',pause:'M6.5 5h4v14h-4zM13.500 5h4v14h-4z',voll:'M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z',note:'M9 4v10.600A3.500 3.500 0 1 0 11 17.700V8h7V4z',lampe:'M9 21h6v-1.500H9zM12 2a7 7 0 0 0-4 12.700V17.500h8v-2.800A7 7 0 0 0 12 2zM14 13.700V15.500h-4v-1.800a5 5 0 1 1 4 0z',tv:'M3 5h18v12H3zM5 7v8h14V7zM8 19h8v2H8z',menue:'M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z'};
 const zeit=s=>s==null||s<0?'':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const CSS=`
 :host{--bg:#0c0d13;--karte:#171923;--el:#262a3a;--rand:#363c52;--text:#f0f1f7;--leise:#a9b0c5;--akz:#ffbf3f;--rot:#ff5b4d;
- display:block;height:100vh;height:100dvh;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ display:block;position:relative;height:100vh;height:100dvh;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 button{font:inherit;color:inherit;background:var(--el);border:0;border-radius:.8rem;min-height:3rem;padding:.4rem .8rem;cursor:pointer;touch-action:manipulation}
 button:active{filter:brightness(1.35)}button:disabled{opacity:.4}:focus-visible{outline:2px solid var(--akz);outline-offset:2px}
@@ -61,8 +62,8 @@ class Lichtpult extends HTMLElement{
     const wach=async()=>{try{if(!document.hidden)this.sperre=await navigator.wakeLock.request('screen')}catch(e){}};wach();this.wach=wach;document.addEventListener('visibilitychange',wach)}
   disconnectedCallback(){this.da=false;document.removeEventListener('visibilitychange',this.wach);this.sperre&&this.sperre.release().catch(()=>0)}
   async beginne(){if(this.begonnen)return;this.begonnen=true;
-    this.shadowRoot.append(h('style',{},CSS),this.wurzel=h('div',{class:'pult'},h('div',{class:'buehne'},this.netz=h('div',{class:'fehler',role:'status'},'Verbinde …'))));
-    while(this.da!==false){try{const d=await this.ruf({type:'leskalight/live',all:true});this.rig=d.rig;this.show=d.show;this.nimm(d);this.baue();break}catch(e){this.netz.textContent=e.message||'Keine Verbindung';await new Promise(r=>setTimeout(r,2000))}}
+    this.shadowRoot.append(h('style',{},CSS+STIL),this.wurzel=h('div',{class:'pult'},h('div',{class:'buehne'},this.netz=h('div',{class:'fehler',role:'status'},'Verbinde …'))));
+    while(this.da!==false){try{const d=await this.ruf({type:'leskalight/live',all:true});this.rig=d.rig;this.show=d.show;this.nimm(d);this.baue();let g=false;try{g=localStorage.getItem('leskalight_gast')==='1'}catch(e){}if(g)this.musikseite(true);break}catch(e){this.netz.textContent=e.message||'Keine Verbindung';await new Promise(r=>setTimeout(r,2000))}}
     this.runde()}
   nimm(d){const s=d.live,LEER=a=>({id:a[0],dim:a[1],r:a[2],g:a[3],b:a[4],uv:a[5],strobe:a[6],rot:a[7],pan:a[8],tilt:a[9],fx:a[10]||'none',fxSec:a[11]||2,sparkle:a[12]||0});
     s.out=s.out.map(LEER);s.um=performance.now();this.st=s;this.mu=d.music;this.muUm=performance.now();if(this.b)this.b.zeige(this.rig,s)}
@@ -102,6 +103,10 @@ class Lichtpult extends HTMLElement{
     for(const x of['pointerup','pointercancel','lostpointercapture'])bahn.addEventListener(x,()=>{if(zieht){zieht=false;bahn.ruhe=Date.now()}});
     bahn.addEventListener('keydown',e=>{const d={ArrowUp:5,ArrowDown:-5}[e.key];if(d&&lies()!=null){e.preventDefault();stelle(lies()+d)}});
     this.schau(()=>{if(!zieht&&Date.now()-(bahn.ruhe||0)>1500)mal(lies())});return h('div',{class:'fader '+klasse},h('span',{},name),bahn,zahl)}
+  // Musik suchen und wuenschen, auf Wunsch nur fuer Gaeste
+  musikseite(zeigen){
+    if(!this.wunsch){this.wunsch=macheMusik({h,svg,zeit,ZEICHEN,ruf:n=>this.ruf(n),zurueck:()=>this.musikseite(false),spiele:a=>this.spiele(a)});this.shadowRoot.append(this.wunsch.element)}
+    this.wunsch.zeige(zeigen);this.wurzel.style.visibility=zeigen?'hidden':''}
   // Zimmerlampen aus Home Assistant, die in den Farben der Show mitleuchten
   raumlicht(){
     const d=h('dialog',{class:'tv','aria-label':'Raumlicht'}),an=h('button',{class:'stark'}),zahl=h('span'),hell=h('input',{type:'range',min:5,max:100,step:5,'aria-label':'Helligkeit'}),liste=h('div'),fehl=h('p',{class:'rot',role:'alert',hidden:true});let s=null,uhr;
@@ -151,7 +156,7 @@ class Lichtpult extends HTMLElement{
     this.menue=h('button',{'aria-label':'Menü von Home Assistant',hidden:!this._hass,onclick:()=>this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}))},svg(ZEICHEN.menue));
     this.netz=h('div',{class:'fehler',role:'status'});
     // Musik
-    const bild=h('img',{alt:''}),titel=h('b'),wer=h('div',{class:'leise'}),kommt=h('div',{class:'leise'}),lauf=h('i'),ist=h('span',{class:'leise'}),soll=h('span',{class:'leise'}),spiel=h('button',{'aria-label':'Abspielen oder Pause',onclick:()=>this.spiele('play_pause')}),
+    const bild=h('img',{alt:'',onclick:()=>this.musikseite(true)}),titel=h('b'),wer=h('div',{class:'leise'}),kommt=h('div',{class:'leise'}),lauf=h('i'),ist=h('span',{class:'leise'}),soll=h('span',{class:'leise'}),spiel=h('button',{'aria-label':'Abspielen oder Pause',onclick:()=>this.spiele('play_pause')}),
       blende=h('button',{class:'breit',onclick:()=>{blende.disabled=true;this.spiele('fade_next')}},'Ausblenden & weiter'),fade=h('button',{class:'wahl',onclick:()=>{const w=!M().crossfade;M().crossfade=w;this.frisch();this.spiele('crossfade',w)}},'Übergänge'),
       sing=h('button',{class:'wahl',onclick:()=>{this.singt=!this.singt;this.wurzel.classList.toggle('karaoke',this.singt);this.frisch()}},'Karaoke'),
       musik=[h('button',{'aria-label':'Voriger Titel',onclick:()=>this.spiele('previous')},svg(ZEICHEN.zurueck)),spiel,h('button',{'aria-label':'Nächster Titel',onclick:()=>this.spiele('next')},svg(ZEICHEN.vor)),blende,fade,sing];
@@ -176,7 +181,7 @@ class Lichtpult extends HTMLElement{
       Object.entries(TEILE).map(([k,t])=>[h('h2',{},t),h('div',{class:'gitter'},(this.show.sections[k]||[]).map(i=>look(this.show.cues[i])))]),h('h2',{},'Farben'),h('div',{class:'gitter'},farben));
     const alt=this.wurzel.querySelector('.looks'),rollen=alt?alt.scrollTop:0;
     this.wurzel.replaceChildren(
-      h('div',{class:'buehne'},this.b.element,this.text=h('div',{class:'text',hidden:true}),h('div',{class:'oben'},h('div',{},cue,info),h('button',{'aria-label':'Raumlicht',onclick:()=>this.raumlicht()},svg(ZEICHEN.lampe)),h('button',{'aria-label':'Fernseher',onclick:()=>this.fernseher()},svg(ZEICHEN.tv)),voll,this.menue),this.netz,puls),
+      h('div',{class:'buehne'},this.b.element,this.text=h('div',{class:'text',hidden:true}),h('div',{class:'oben'},h('div',{},cue,info),h('button',{'aria-label':'Musik wünschen',onclick:()=>this.musikseite(true)},svg(ZEICHEN.note)),h('button',{'aria-label':'Raumlicht',onclick:()=>this.raumlicht()},svg(ZEICHEN.lampe)),h('button',{'aria-label':'Fernseher',onclick:()=>this.fernseher()},svg(ZEICHEN.tv)),voll,this.menue),this.netz,puls),
       h('div',{class:'lied'},bild,h('div',{},titel,wer,kommt,h('div',{class:'lauf'},ist,h('div',{},lauf),soll)),h('div',{class:'knoepfe'},musik)),
       h('div',{class:'tasten'},h('div',{class:'pads'+(nebel?' mitnebel':'')},dunkel,this.halte('Blitz','halten','flash'),this.halte('Strobe','halten','strobe'),weiter,steht,ruhe,tippe,nebel,show),energie,looks),
       this.fader('licht','Licht',()=>Math.round(S().set.master*100),v=>{S().set.master=v/100;this.sende({set:{master:v/100}})}),

@@ -30,6 +30,7 @@ from .sendspin import Verbindung
 from .songtext import suche as suche_songtext
 from .spieler import Spieler
 from .tv import Fernseher
+from .wuensche import Wuensche
 
 _LOGGER = logging.getLogger(__name__)
 AUTO, AUS = "auto", "aus"
@@ -86,6 +87,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self.musik = Spieler(self)
         self.tv = Fernseher(self)
         self.raum = Raumlicht(self)
+        self.wuensche = Wuensche(self)
         self.strom_nr = 1  # zählt Sprünge, damit der Fernseher Altes verwirft
         self._live: tuple[float, dict[str, Any]] = (0.0, {})
         self._live_schloss = asyncio.Lock()
@@ -96,6 +98,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
     async def starte(self) -> None:
         """Alles in Gang setzen."""
         self.merk |= await self._speicher.async_load() or {}
+        self.wuensche.geladen()
         self.firmware = await self.hass.async_add_executor_job(_lies_firmware)
         await self.lade_stammdaten()
         self.zeit = await verbinde(self.status["ip"], UDP_PORT)
