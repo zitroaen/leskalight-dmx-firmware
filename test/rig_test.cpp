@@ -18,17 +18,17 @@ int main() {
   Zustand z; z.r = 1; z.dim = 0.5f;
   rechne(rig.f[0], z, d);
   const uint8_t kopf[11] = {128, 0, 128, 0, 0, 128, 0, 255, 0, 0, 0};
-  SOLL(!memcmp(d + 113, kopf, 11)); SOLL(d[112] == 77); SOLL(d[124] == 77);
+  SOLL(!memcmp(d + 65, kopf, 11)); SOLL(d[64] == 77); SOLL(d[76] == 77);
   // Weiss kommt aus der weissen LED
   z.g = z.b = 1; z.dim = 1; rechne(rig.f[0], z, d);
-  SOLL(d[118] == 255 && d[120] == 0 && d[121] == 0 && d[122] == 0 && d[123] == 255);
+  SOLL(d[70] == 255 && d[72] == 0 && d[73] == 0 && d[74] == 0 && d[75] == 255);
   // Winkel: 135 von 540 Grad = 0,75, umgekehrt 0,25, Versatz, Anschlag
-  z.pan = 135; rechne(rig.f[0], z, d); SOLL(d[113] == 191);
-  rig.f[0].panUmkehr = true; rechne(rig.f[0], z, d); SOLL(d[113] == 64 || d[113] == 63);
-  rig.f[0].panVersatz = 135; rechne(rig.f[0], z, d); SOLL(d[113] == 128);
-  z.tilt = 500; rechne(rig.f[0], z, d); SOLL(d[115] == 255 && d[116] == 255);
+  z.pan = 135; rechne(rig.f[0], z, d); SOLL(d[65] == 191);
+  rig.f[0].panUmkehr = true; rechne(rig.f[0], z, d); SOLL(d[65] == 64 || d[65] == 63);
+  rig.f[0].panVersatz = 135; rechne(rig.f[0], z, d); SOLL(d[65] == 128);
+  z.tilt = 500; rechne(rig.f[0], z, d); SOLL(d[67] == 255 && d[68] == 255);
   // Dunkel heisst wirklich dunkel, auch ohne Strobe
-  z.dim = 0; z.strobe = 1; rechne(rig.f[0], z, d); SOLL(d[118] == 0 && d[119] == 0 && d[123] == 0);
+  z.dim = 0; z.strobe = 1; rechne(rig.f[0], z, d); SOLL(d[70] == 0 && d[71] == 0 && d[75] == 0);
 
   // Hellball: Strobe laeuft umgekehrt (grosser Wert = langsam), Programme bleiben aus, bei Dunkelheit alles aus
   Zustand b5; b5.r = 1; b5.b = 0.5f; b5.dim = 1; b5.rot = 0.5f; rechne(rig.f[4], b5, d);

@@ -12,6 +12,7 @@ from collections import deque
 from dataclasses import dataclass
 from math import ceil, exp, log
 from statistics import median
+from typing import Any
 
 STILLE, RUHIG, GROOVE, AUFBAU, DROP = range(5)
 LEISE = 0.01
@@ -59,6 +60,8 @@ class Taktsuche:
         """Sprung oder neuer Titel. Die Uhr läuft weiter, bis das neue Tempo feststeht."""
         self._kurve: deque[float] = deque(maxlen=self.N)
         self._wucht: deque[float] = deque(maxlen=self.N)
+        self._gedaechtnis: Any = None
+        self._gewicht = self._los = 0.0
         self.schlaege: deque[tuple[int, int]] = deque(maxlen=600)  # feste Schläge bis zum Ende des Gehörten
         self._ende = 0
         self._alt = [0.0, 0.0, 0.0]
@@ -125,7 +128,7 @@ class Taktsuche:
 
     def ausschnitt(self, von: int, anzahl: int) -> list[tuple[int, int]]:
         """Schläge ab einem Zeitpunkt, über das Gehörte hinaus fortgesetzt. Leer, wenn der Takt nicht klar ist."""
-        if not self.schlaege or self.sicher < 0.3 or von - self._ende > 3_000_000:
+        if not self.schlaege or von - self._ende > 3_000_000:
             return []
         liste = [s for s in self.schlaege if s[0] >= von][:anzahl]
         nr = self.schlaege[-1][1]
@@ -155,12 +158,23 @@ class Taktsuche:
         laengen = np.arange(60 / (165 * raster), bis, 0.05)
         stellen = np.arange(grenze + 1)
         wert = np.interp(laengen, stellen, acf)
-        for m, g in ((2, 0.7), (4, 0.5)):
+        for m, g in ((2, 0.7), (4, 0.9)):
             wert = wert + g * np.where(laengen * m <= grenze, np.interp(laengen * m, stellen, acf), 0)
         oktave = np.log2(60 / (laengen * raster) / 122)
         wert = wert * np.exp(-0.5 * (oktave / 0.7) ** 2)
+        # Gedächtnis über etwa zehn Sekunden: versetzte Akzente und Pausen im Lied werfen das Tempo nicht um.
+        # Stellen, an denen wenig einsetzt, zählen weniger.
+        los = float(np.fromiter(self._kurve, float).mean())
+        self._los = max(self._los * 0.98, los)
+        staerke = min(1.0, los / (self._los * 0.7 + 1e-9))
+        wert = wert * staerke
+        if self._gedaechtnis is None:
+            self._gedaechtnis, self._gewicht = np.zeros(len(wert)), 0.0
+        self._gedaechtnis = self._gedaechtnis * (1 - 0.05) + np.maximum(wert, -0.2) * 0.05
+        self._gewicht = self._gewicht * (1 - 0.05) + 0.05
+        wert = self._gedaechtnis / self._gewicht
         if self.fest:
-            wert = np.where(abs(laengen * self.RASTER / self.laenge - 1) < 0.04, wert * 1.12, wert)
+            wert = np.where(abs(laengen * self.RASTER / self.laenge - 1) < 0.04, wert * 1.2, wert)
         # Nur echte Spitzen zählen, nicht die Flanke eines Tempos knapp außerhalb des Bereichs
         spitze = np.zeros(len(wert), bool)
         spitze[1:-1] = (wert[1:-1] >= wert[:-2]) & (wert[1:-1] >= wert[2:])
@@ -195,7 +209,7 @@ class Taktsuche:
         else:
             self._anders = self._anders + 1 if abs(neu / (self._kandidat or 1) - 1) < 0.03 else 1
             self._kandidat = neu
-            if self._anders < (2 if self.sicher < 0.35 else 5):
+            if self._anders < 6:
                 return
             self._stelle(neu)
             self._anders, self._lage_anders = 0, 9
@@ -219,11 +233,11 @@ class Taktsuche:
         bisher = (self.nummer(self._ende - VERZUG) % 1) * per
         da = float(kamm(np.array([max(0.0, bisher + d) for d in (-1, 0, 1)])).max())
         if abs(fehler) < 0.2:
-            self.nullpunkt += fehler * self.laenge * 0.35
+            self.nullpunkt += fehler * self.laenge * 0.35 * staerke**2
             self._lage_anders *= 0.5
         else:
-            self._lage_anders += float(b) / max(da, 1e-6) - 0.99
-            if self._lage_anders > 0.35:  # springen, wenn es länger besser passt
+            self._lage_anders += min(1.0, float(b) / max(da, 1e-6) - 0.99) * staerke**2
+            if self._lage_anders > 2:  # springen, wenn es länger besser passt
                 self.nullpunkt += fehler * self.laenge
                 self._lage_anders = 0
 

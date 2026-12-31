@@ -11,10 +11,10 @@ const char STANDARD_RIG[] = R"JSON({"format":1,"types":[
 {"id":"leskalight-60","name":"LeskaLight 60 LEDs","role":"wash","modes":[
 {"name":"8 Kanäle","channels":[{"f":"red"},{"f":"green"},{"f":"blue"},{"f":"strobe","min":255,"max":125},{"f":"sparkle"},{"f":"effect","effects":{"fire":25,"rainbow":77,"meteor":128,"vu":179,"vu_rainbow":230}},{"f":"effect_speed","leds":60},{"f":"effect","effects":{"run_up":128,"run_down":213}}]}]}],
 "fixtures":[
-{"id":1,"name":"Moving Head 1","type":"mover-rgbw","mode":0,"address":113},
-{"id":2,"name":"Moving Head 2","type":"mover-rgbw","mode":0,"address":97},
-{"id":3,"name":"Moving Head 3","type":"mover-rgbw","mode":0,"address":65},
-{"id":4,"name":"Moving Head 4","type":"mover-rgbw","mode":0,"address":81},
+{"id":1,"name":"Moving Head 1","type":"mover-rgbw","mode":0,"address":65},
+{"id":2,"name":"Moving Head 2","type":"mover-rgbw","mode":0,"address":81},
+{"id":3,"name":"Moving Head 3","type":"mover-rgbw","mode":0,"address":97},
+{"id":4,"name":"Moving Head 4","type":"mover-rgbw","mode":0,"address":113},
 {"id":5,"name":"Hellball","type":"hellball-3","mode":0,"address":157},
 {"id":6,"name":"LeskaLight 1","type":"leskalight-60","mode":0,"address":17},
 {"id":7,"name":"LeskaLight 2","type":"leskalight-60","mode":0,"address":33}]})JSON";
