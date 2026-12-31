@@ -47,7 +47,7 @@ int main() {
     }
     printf("Lauf %d: %3.0f BPM, %d Wechsel, %d verschiedene Cues, dunkel %.1f %%, Helligkeit im Mittel %.2f, schnellstes Pan %.0f und Tilt %.0f Grad/s, hoechstens %d Blitze/s\n",
            lauf, bpm, wechsel, (int)oft.size(), 100. * dunkel / bilder, summe / bilder / 5, maxP, maxT, blitzeMax);
-    SOLL(maxP < 300 && maxT < 240); SOLL(blitzeMax <= 5); SOLL(100. * dunkel / bilder < 6);
+    SOLL(maxP < 300 && maxT < 240); SOLL(blitzeMax <= 13); SOLL(100. * dunkel / bilder < 6);
     if (lauf == 5) SOLL(wechsel == 1); else SOLL(wechsel > 25 && oft.size() > (lauf == 3 ? 9u : 16u));
   }
   // Von Hand gewaehlter Cue und Palette
@@ -65,6 +65,9 @@ int main() {
   // Farben vom Album
   { Automatik e; e.starte(&s, 9); Farbe f[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; e.setzeAlbum(true, f); for (int i = 0; i < 4000; i++) e.schritt(i * .05, 120, T_GROOVE, false, .5f, .5f, .5f);
     SOLL(!strcmp(e.farbName(), "Album-Cover")); e.wahl.palette = 1; e.setzeAlbum(false, f); e.wahl.palette = -1; e.palette = 100; e.setzeAlbum(false, f); SOLL(e.palette == 0); }
+  // Strobe: ganze Zahl je Schlag, beginnt auf dem Schlag, hoechstens 12 je Sekunde
+  for (float bpm : {70, 90, 128, 165, 200}) { int n = 0; bool v = false; double bps = bpm / 60; for (double b = 0; b < 16; b += 0.001) { bool an = strobe(b, bps); n += an && !v; v = an; }
+    SOLL(n % 16 == 0 && n / 16. * bps <= 12.01 && n / 16. * bps > 5.9 && strobe(3, bps)); }
   // Fehlerhafte Shows
   const std::string g = STANDARD_SHOW;
   SOLL(!lies("{}")); SOLL(!lies(ersetze(g, "\"Welle\",\"Kreise\"", "\"Gibtsnicht\",\"Kreise\""))); SOLL(!lies(ersetze(g, "#0020ff", "blau")));

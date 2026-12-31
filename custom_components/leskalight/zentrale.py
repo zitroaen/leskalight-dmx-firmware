@@ -75,7 +75,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._stellen: list[tuple[int, str, int]] = []
         self._erledigt: set[int] = set()
         self._vor_titelstil: dict[str, Any] | None = None
-        self._zaehler = 0
+        self._zaehler = self._aussetzer = 0
         self.firmware: dict[str, Any] | None = None  # im Paket mitgelieferte Firmware: version, build
         self.installiert = False  # Übertragung läuft
 
@@ -157,7 +157,11 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
                 if [f["id"] for f in rig["fixtures"]] != [f["id"] for f in self.rig["fixtures"]] or ip != self.status["ip"]:
                     self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
         except GeraetFehler as err:
+            self._aussetzer += 1
+            if self.data and self._aussetzer < 4:  # bei schwachem WLAN geht mal eine Antwort verloren
+                return self.data
             raise UpdateFailed(str(err)) from err
+        self._aussetzer = 0
         self._gemeldet_pruefen(daten)
         if daten.get("fwWish") and self.firmware_neu:  # am Gerät wurde Pin 14 ausgelöst
             self.config_entry.async_create_background_task(self.hass, self._installiere_auf_wunsch(), "leskalight firmware")

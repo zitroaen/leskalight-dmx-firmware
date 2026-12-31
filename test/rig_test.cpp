@@ -44,7 +44,7 @@ int main() {
   const uint8_t dome2[9] = {0, 0, 0, 0, 0, 128, 10, 128, 0}; SOLL(!memcmp(d + 157, dome2, 9));
   e.strobe = e.rot = 5; rechne(rig.f[4], e, d); SOLL(d[163] == 255 && d[164] == 255);
 
-  // LeskaLight: dimmt ueber die Farben, Strobe laeuft umgekehrt (kleiner Wert = schneller), nie schneller als vier Blitze je Sekunde
+  // LeskaLight: dimmt ueber die Farben, Strobe laeuft umgekehrt (kleiner Wert = schneller)
   Zustand k; k.r = 1; k.g = 0.5f; k.dim = 0.5f; k.rot = 1; rechne(rig.f[5], k, d);
   const uint8_t leska[8] = {128, 64, 0, 0, 0, 0, 0, 0}; SOLL(!memcmp(d + 17, leska, 8));
   k.strobe = 1; rechne(rig.f[6], k, d); SOLL(d[36] == 125);

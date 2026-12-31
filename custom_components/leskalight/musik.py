@@ -16,7 +16,7 @@ from statistics import median
 STILLE, RUHIG, GROOVE, AUFBAU, DROP = range(5)
 LEISE = 0.01
 VOLL = 65535
-VERZUG = 13_500  # so viele Mikrosekunden zu spät zeigt das Spektrum einen Schlag
+VERZUG = 12_000  # so viele Mikrosekunden zu spät zeigt das Spektrum einen Schlag
 
 
 def _amplitude(wert: int) -> float:
@@ -41,12 +41,12 @@ class Bild:
 class Taktsuche:
     """Findet Tempo und Schläge im Spektrum, wenn Music Assistant keine liefert.
 
-    Alle 20 ms kommt ein Bild. Aus dem, was gerade neu einsetzt, folgt das Tempo (Selbstähnlichkeit) und die Lage
+    Alle 25 ms kommt ein Bild. Aus dem, was gerade neu einsetzt, folgt das Tempo (Selbstähnlichkeit) und die Lage
     der Schläge. Eine Uhr läuft im Takt mit und wird sanft nachgestellt. Gleiches Verfahren wie takt.h im Gerät.
     """
 
-    N = 320  # Bilder, 6,4 Sekunden
-    RASTER = 20_000
+    N = 256  # Bilder, 6,4 Sekunden
+    RASTER = 25_000
 
     def __init__(self) -> None:
         self.nullpunkt: float | None = None  # Zeitpunkt des Schlags mit der Nummer 0
@@ -105,7 +105,7 @@ class Taktsuche:
         self._wucht.append(0.0 if leise else wucht)
         self._ende = zeit
         self._seit += 1
-        if self._seit % 25 == 0 and len(self._kurve) >= 150:
+        if self._seit % 20 == 0 and len(self._kurve) >= 120:
             self._bestimme()
             self._halte_fest()
 
@@ -140,7 +140,7 @@ class Taktsuche:
 
         raster = self.RASTER / 1e6
         k = np.fromiter(self._kurve, float)
-        if k[-50:].max() <= 0:
+        if k[-40:].max() <= 0:
             self.sicher *= 0.8
             return
         k = np.convolve(k, (0.25, 0.5, 0.25), "same")
@@ -244,6 +244,7 @@ class Fahrplan:
 
     def __init__(self, bass_bins: int = 2) -> None:
         self._bass_bins = bass_bins
+        self._schlaglaenge = 0.0  # aus den gerade laufenden Schlägen, der Ton kommt schon Sekunden früher
         self.suche = Taktsuche()
         self.nummer = 0
         self.leere()
@@ -271,7 +272,7 @@ class Fahrplan:
     @property
     def bpm(self) -> float:
         """Tempo der letzten Schläge."""
-        return 60e6 / (median(self._abstaende) if self._abstaende else self.suche.laenge)
+        return 60e6 / (median(self._abstaende) if self._abstaende else self._schlaglaenge or self.suche.laenge)
 
     def schlag(self, zeit: int, taktanfang: bool) -> None:
         """Ein Schlag. Der erste Taktanfang richtet die Vierergruppen aus."""
@@ -369,6 +370,7 @@ class Fahrplan:
         if not self.schlaege or self.schlaege[-1][0] < jetzt - 2_000_000:  # Music Assistant liefert keinen Takt
             self._abstaende.clear()
             schlaege = self.suche.ausschnitt(jetzt - 1_000_000, 18)
+            self._schlaglaenge = (schlaege[4][0] - schlaege[0][0]) / (schlaege[4][1] - schlaege[0][1]) if schlaege else 0.0
         bilder = list(self.bilder)
         j = 0
         while j + 1 < len(bilder) and bilder[j + 1].zeit <= jetzt:

@@ -142,8 +142,17 @@ struct ShowWahl {                    // was man in der Oberflaeche einstellt
   bool strobe = true;
 };
 
+// Strobe im Takt: 1, 2, 4 oder 8 Blitze je Schlag, so schnell wie moeglich, aber hoechstens BLITZE je Sekunde.
+// Mehr kann DMX mit 40 Bildern je Sekunde nicht sauber zeigen.
+const float BLITZE = 12;
+inline bool strobe(double schlag, double schlaegeJeSek) {
+  int je = 8; while (je > 1 && je * schlaegeJeSek > BLITZE) je /= 2;
+  double x = schlag * je; return x - floor(x) < 0.35;
+}
+
 class Automatik {
  public:
+  double tempo() const { return 1 / sekJeSchlag; }                       // Schlaege je Sekunde
   const ShowDaten *d = nullptr;
   ShowWahl wahl;
   int cue = -1, palette = 0;
@@ -297,17 +306,16 @@ class Automatik {
     // Helligkeit
     float st = wert(r->dStaerke, saat, 7), dg = wert(r->dGroesse, saat, 8), dr = fmaxf(0.25f, wert(r->dTempo, saat, 9)), dv = wert(r->dVersatz, saat, 10);
     float du = platz(i, n, 1, (int)wert(r->dFluegel, saat, 11), sp);
-    while (dr * sekJeSchlag < 0.25f) dr *= 2;              // nie mehr als vier Lichtwechsel je Sekunde
+    while (dr * sekJeSchlag < 1 / BLITZE) dr *= 2;
     double ds = schlag / dr - dv * du; float dp = bruch(ds);
     switch (r->dimmer) {
       case D_PULSE: st *= 1 - dg + dg * expf(-3.2f * dp); break;
       case D_CHASE: { float ab = dp < 0.5f ? dp : 1 - dp; st *= 1 - dg + dg * grenze(1.25f - 3.2f * ab, 0, 1); break; }
       case D_BUILD: st *= 1 - dg + dg * dp * dp; break;
       case D_BREATHE: st *= 1 - dg + dg * (0.5f - 0.5f * cosf(TAU * dp)); break;
-      case D_SPARKLE: { double je = 2; while (je / sekJeSchlag > 4) je /= 2;
+      case D_SPARKLE: { double je = 2; while (je / sekJeSchlag > BLITZE) je /= 2;
         uint32_t k = (uint32_t)(long long)floor(schlag * je); st *= streu(saat + k, 500 + i) < 0.4f ? expf(-2.2f * bruch(schlag * je)) : 1 - dg; break; }
-      case D_STROBE: { double hz = 1 / sekJeSchlag, je = 1; while (hz * je * 2 <= 4) je *= 2; while (hz * je > 4) je /= 2;   // hoechstens vier Blitze je Sekunde
-        st *= !wahl.strobe ? 0.75f : bruch(schlag * je) < 0.35f ? 1 : 0; break; }
+      case D_STROBE: st *= !wahl.strobe ? 0.75f : strobe(schlag, 1 / sekJeSchlag) ? 1 : 0; break;
       case D_BLACKOUT: st = 0; break;
       default: break;
     }

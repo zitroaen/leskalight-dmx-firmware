@@ -170,7 +170,7 @@ void mische(uint32_t t) {
     Zustand z = modus == TEST ? testBild(t - testStart, i, rig->anzahl) : modus == AUTO ? automatik.lampe(f, nr, anzahl[f.rolle]) : hand[i];
     if (modus == AUS) z.dim = z.rot = 0;
     if (blitzTaste || strobeTaste) {
-      z.dim = blitzTaste || t % 250 < 80 ? 1 : 0;        // Strobe: vier Blitze je Sekunde
+      z.dim = blitzTaste || (modus == AUTO ? strobe(automatik.schlag, automatik.tempo()) : strobe(takt.schlagBei(sek()), takt.bps)) ? 1 : 0;
       z.r = z.g = z.b = 1; z.fx = FX_NONE; z.funkeln = 0;
     }
     z.dim *= master;
