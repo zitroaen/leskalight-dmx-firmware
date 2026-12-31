@@ -14,14 +14,19 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 #cover b{display:block;font-size:8.4vh;line-height:1.12;font-weight:700;max-height:28.5vh;overflow:hidden;text-shadow:0 .3vh 2vh #000}
 #cover i{display:block;font-style:normal;font-size:5vh;line-height:1.25;margin-top:2vh;color:#d6d9e6;text-shadow:0 .3vh 1.5vh #000}
 #cover u{display:block;text-decoration:none;font-size:3.2vh;margin-top:4.5vh;color:#aab0c4;text-shadow:0 .3vh 1.5vh #000}
-/* Songtext */
-#text div{position:absolute;left:5vw;right:5vw;text-align:center;font-weight:700;line-height:1.16;text-shadow:0 .4vh 2vh #000,0 0 .6vh #000}
-#t0{bottom:71vh;font-size:5.4vh;color:#8d93a8}
-#t1{top:50vh;margin-top:-6vh;-webkit-transform:translateY(-50%);transform:translateY(-50%);font-size:11vh}
-#t2{top:64vh;font-size:6.2vh;color:#b9bed0}
-#text div.lang{font-size:8.4vh}#text div#t2.lang{font-size:5vh}
-#text div#glatt{top:0;font-size:5.4vh;font-weight:600;line-height:1.5;white-space:pre-wrap}
-#warte{position:absolute;left:35vw;width:30vw;top:43vh;height:1.4vh;border-radius:1vh;background:rgba(255,255,255,.2)}
+/* Mit Songtext: Cover links, rechts Titel und darunter der Text */
+#cover.sing img{left:5vw;width:56vh;height:56vh;margin-top:-28vh}
+#cover.sing.rund img{left:calc(5vw + 4vh);width:48vh;height:48vh;margin-top:-24vh}
+#cover.sing div{display:none}
+#text{left:calc(9.5vw + 56vh);right:4vw;top:20vh;bottom:4vh;overflow:hidden}
+#text b{display:block;font-size:5.6vh;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .3vh 1.5vh #000}
+#text em{display:block;font-style:normal;font-size:3.8vh;line-height:1.3;color:#c6cad8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .3vh 1.5vh #000}
+#zeilen{position:absolute;left:0;right:0;top:17vh;bottom:0;overflow:hidden}
+#zeilen div{font-weight:700;line-height:1.16;text-shadow:0 .4vh 2vh #000,0 0 .6vh #000}
+#t1{min-height:19.5vh;font-size:8.4vh}#t1.lang{font-size:6.6vh}
+#t2,#t3{font-size:5vh;color:#b9bed0;margin-top:2vh}#t3{color:#8d93a8}
+#zeilen div#glatt{position:absolute;left:0;right:0;top:0;font-size:5vh;font-weight:600;line-height:1.45;white-space:pre-wrap}
+#warte{position:absolute;left:0;width:60%;top:9vh;height:1.4vh;border-radius:1vh;background:rgba(255,255,255,.2)}
 #warte i{display:block;height:100%;border-radius:1vh;background:#fff;width:0}
 /* Titel klein unten */
 #klein{position:absolute;left:3vw;bottom:4vh;height:11vh;max-width:70vw;opacity:0;-webkit-transition:opacity .8s;transition:opacity .8s}
@@ -38,7 +43,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 <canvas id="c" width="640" height="360"></canvas>
 <video id="wach" muted loop autoplay src="@STAND@/wach.mp4"></video>
 <div id="cover" class="lage"><img id="cb" alt=""><div><b id="ct"></b><i id="ca"></i><u id="cn"></u></div></div>
-<div id="text" class="lage"><div id="t0"></div><div id="t1"></div><div id="t2"></div><div id="glatt"></div><span id="warte"><i id="wb"></i></span></div>
+<div id="text" class="lage"><b id="st"></b><em id="sa"></em><div id="zeilen"><div id="t1"></div><div id="t2"></div><div id="t3"></div><div id="glatt"></div><span id="warte"><i id="wb"></i></span></div></div>
 <div id="klein"><img id="kb" alt=""><b id="kt"></b><i id="ka"></i></div><div id="lauf"></div>
 <div id="koppeln" class="lage an"><p id="kp">Verbinde …</p><b id="kc"></b><span id="kh"></span></div>
 <div id="dunkel" class="lage"></div><div id="hinweis">OK drücken für Vollbild</div>
@@ -143,25 +148,24 @@ function lies(jetzt){
 var aus=null;
 function schwarz(jetzt){var b=!!(d&&d.blackout);if(d&&aus===null)aus=b?-1e9:0;if(d&&!b)aus=0;else if(b&&aus===0)aus=jetzt;return b&&jetzt-aus<15000}
 function zeige(l,jetzt){
-  var m=l.m;var k=(l.art==='cover'?'lage an':'lage')+(l.visual==='kreis'?' rund':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),schwarz(jetzt));
+  var m=l.m;var singt=l.art==='karaoke',k=(l.art==='cover'||singt?'lage an':'lage')+(l.visual==='kreis'?' rund':'')+(singt?' sing':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),schwarz(jetzt));
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
-  an($('klein'),!!(m&&m.title)&&(l.art==='karaoke'||l.art==='visual'&&jetzt-titelUm<12000));
-  if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),(d&&d.set.inhalt==='karaoke'&&!l.karaoke?'Für dieses Lied gibt es keinen Songtext. ':'')+(m.next?'Danach: '+m.next:''))}
+  an($('klein'),!!(m&&m.title)&&l.art==='visual'&&jetzt-titelUm<12000);
+  if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('st'),m.title);txt($('sa'),m.artist);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),(d&&d.set.inhalt==='karaoke'&&!l.karaoke?'Für dieses Lied gibt es keinen Songtext. ':'')+(m.next?'Danach: '+m.next:''))}
   var p=m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0;
   $('lauf').style.width=m&&m.duration&&l.art!=='aus'?Math.min(100,p/m.duration/10)+'%':'0';
   if(l.art==='karaoke')singe(l,p+250,m)}
 function singe(l,p,m){
-  var L=text.lines,i=-1,k,vor='',nach='',s;
+  var L=text.lines,i=-1,k,nach='',danach='',s;
   if(l.karaoke==='glatt'){  // Text ohne Zeiten wandert mit dem Titel nach oben
-    if(textStand!=='g'+text.key){textStand='g'+text.key;txt($('t0'));txt($('t1'));txt($('t2'));txt($('glatt'),text.plain);$('warte').style.display='none'}
-    var e=$('glatt'),h=e.offsetHeight,H0=window.innerHeight,a=klemme((p/1000-8)/Math.max(30,(m.duration||200)-20));e.style.top=Math.round(H0*.25-a*Math.max(0,h-H0*.45))+'px';return}
+    if(textStand!=='g'+text.key){textStand='g'+text.key;txt($('t1'));txt($('t2'));txt($('t3'));txt($('glatt'),text.plain);$('warte').style.display='none'}
+    var e=$('glatt'),h=e.offsetHeight,H0=window.innerHeight*.59,a=klemme((p/1000-8)/Math.max(30,(m.duration||200)-20));e.style.top=Math.round(-a*Math.max(0,h-H0*.9))+'px';return}
   while(i+1<L.length&&L[i+1][0]<=p)i++;
-  for(k=i-1;k>=0;k--)if(L[k][1]){vor=L[k][1];break}
-  var n=-1;for(k=i+1;k<L.length;k++)if(L[k][1]){n=k;nach=L[k][1];break}
+  var n=-1;for(k=i+1;k<L.length;k++)if(L[k][1]){if(n<0){n=k;nach=L[k][1]}else{danach=L[k][1];break}}
   var leer=i<0||!L[i][1],von=i<0?0:L[i][0],w=leer&&n>=0&&L[n][0]-von>4000;s=text.key+'|'+i+'|'+w;
-  if(s!==textStand){textStand=s;txt($('glatt'));setz($('t0'),vor);setz($('t1'),leer?'':L[i][1]);setz($('t2'),nach);$('warte').style.display=w?'block':'none'}
+  if(s!==textStand){textStand=s;txt($('glatt'));setz($('t1'),leer?'':L[i][1]);setz($('t2'),nach);setz($('t3'),danach);$('warte').style.display=w?'block':'none'}
   if(w)$('wb').style.width=Math.max(0,100-(p-von)/(L[n][0]-von)*100)+'%'}
-function setz(e,t){txt(e,t);e.className=t.length>30?'lang':''}
+function setz(e,t){txt(e,t);e.className=t.length>44?'lang':''}
 var vorher=uhr();
 function male(){
   var jetzt=uhr(),dt=Math.min(.1,(jetzt-vorher)/1000);
@@ -169,8 +173,8 @@ function male(){
   if(jetzt-vorher<25)return;vorher=jetzt;                  // rund 30 Bilder je Sekunde schont den Fernseher
   hoere(jetzt,dt);var l=lies(jetzt);zeige(l,jetzt);
   g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);if(schwarz(jetzt))return;
-  g.globalAlpha=l.art==='karaoke'?.5:l.art==='cover'?.75:1;
-  if(l.visual==='kreis'){var vh=H/100;l.art==='cover'?BILD.kreis(.08*W+31*vh,H/2,29*vh,.32):BILD.kreis(W/2,H/2,H*.24)}
+  g.globalAlpha=l.art==='karaoke'?.6:l.art==='cover'?.75:1;
+  if(l.visual==='kreis'){var vh=H/100;l.art==='cover'?BILD.kreis(.08*W+31*vh,H/2,29*vh,.32):l.art==='karaoke'?BILD.kreis(.05*W+28*vh,H/2,26*vh,.2):BILD.kreis(W/2,H/2,H*.24)}
   else BILD[l.visual]();g.globalAlpha=1}
 
 // ---------- Fernbedienung ----------
