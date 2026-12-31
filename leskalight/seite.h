@@ -280,7 +280,7 @@ function handSeite(){
       const zieh=e=>{if(e.type==='pointermove'&&!pad.hasPointerCapture(e.pointerId))return;if(e.type==='pointerdown')pad.setPointerCapture(e.pointerId);
         const r=pad.getBoundingClientRect(),q=x=>Math.max(-1,Math.min(1,x));setzeLage(Math.round(q((e.clientX-r.left)/r.width*2-1)*PX),Math.round(-q((e.clientY-r.top)/r.height*2-1)*TX))};
       pad.addEventListener('pointerdown',zieh);pad.addEventListener('pointermove',zieh);
-      rechts.push(h('section',{class:'karte'},h('div',{class:'titel'},h('h2',{},'Position'),h('button',{class:'klein',onclick:()=>setzeLage(0,0)},'Zur Mitte')),pad,reg('Pan','pan',-PX,PX),reg('Tilt','tilt',-TX,TX)));punkt()}}
+      rechts.push(h('section',{class:'karte'},h('div',{class:'titel'},h('h2',{},'Position'),h('button',{class:'klein',onclick:ausrichten},'Nullpunkt'),h('button',{class:'klein',onclick:()=>setzeLage(0,0)},'Zur Mitte')),pad,reg('Pan','pan',-PX,PX),reg('Tilt','tilt',-TX,TX)));punkt()}}
   return h('div',{class:'spalten'},links,h('div',{},rechts))}
 
 // ---------- Patch ----------
@@ -292,7 +292,7 @@ async function speichere(neu,feld){try{await api('rig',neu);rig=neu;await hole()
 function finde(f){sende({find:f.id});melde(f.name+' blinkt 5 Sekunden weiß')}
 function patch(){
   const l=rig.fixtures,schieb=async(i,d)=>{const n=kopie(rig);[n.fixtures[i],n.fixtures[i+d]]=[n.fixtures[i+d],n.fixtures[i]];await speichere(n)};
-  return h('section',{class:'karte'},[h('div',{class:'titel'},h('h2',{},'Fixtures im Patch'),h('button',{class:'haupt',disabled:!rig.types.length||l.length>=32,onclick:neuesFixture},'Hinzufügen')),
+  return h('section',{class:'karte'},[h('div',{class:'titel'},h('h2',{},'Fixtures im Patch'),l.some(dreht)&&h('button',{onclick:ausrichten},'Köpfe ausrichten'),h('button',{class:'haupt',disabled:!rig.types.length||l.length>=32,onclick:neuesFixture},'Hinzufügen')),
     h('p',{class:'leise'},'Reihenfolge wie sie von links nach rechts stehen. Danach verteilen sich Wellen und Fächer.'),
     h('div',{id:'band',role:'img','aria-label':'Belegte DMX-Adressen'},l.filter(f=>!wled(f)).map(f=>{const k=konflikt(f);return h('i',{class:k&&!gleich(f,k)?'doppelt':null,style:`left:${(f.address-1)/5.12}%;width:${kanaele(f).length/5.12}%`,title:f.name})})),
     h('div',{class:'reihe leise',style:'justify-content:space-between'},h('span',{},'1'),h('span',{},'512')),
@@ -339,6 +339,33 @@ function fixture(f){
       if(vonTyp(t).wled)Object.assign(x,{host:w.host.value.trim(),leds:+w.leds.value});else Object.assign(x,{mode:+m.value,address:+adr.value,panInvert:pi.checked,tiltInvert:ti.checked,panOffset:+po.value,tiltOffset:+to.value});
       if(o.some((v,i)=>v!==p[i]))x.pos=o;x.hanging=ha.checked;return speichere(n,fehl)},
     fehl=>h('button',{type:'button',class:'weg',onclick:async()=>{const n=kopie(rig);n.fixtures=n.fixtures.filter(y=>y.id!==f.id);wahl.delete(f.id);if(await speichere(n,fehl))$('#dlg').close()}},'Entfernen'))}
+
+// ---------- Koepfe ausrichten ----------
+// Faehrt zwei Motorstellungen an und fragt, wohin die Koepfe zeigen. Daraus folgen Nullpunkt und Drehsinn.
+const dreht=f=>!wled(f)&&kann(f,'pan')&&kann(f,'tilt');
+function nullpunkt(a,b){                                     // a, b: Richtung bei Motorstellung 0 und 90 Grad, 0 = vorne, 90 = rechts
+  const d=((b-a)%360+360)%360;if(d!==90&&d!==270)return null;
+  const s=d===90?1:-1,hinten=Math.abs(a)===180;return{panInvert:s<0,tiltInvert:hinten,panOffset:hinten?0:-s*a}}
+function ausrichten(){
+  const d=$('#dlg'),l=rig.fixtures.filter(dreht),vorher=st.mode,A=[{},{}],WO=[[0,'Vorne'],[-90,'Links'],[90,'Rechts'],[180,'Hinten']];let neu=null;
+  st.mode='manual';
+  const licht={dim:1,r:1,g:1,b:1,strobe:0},fahr=roh=>l.forEach(f=>sende({ids:[f.id],...licht,pan:(f.panInvert?-1:1)*(roh-(f.panOffset||0)),tilt:f.tiltInvert?-50:50}));
+  d.addEventListener('close',()=>{modus(vorher==='auto'?'auto':'off');zeige()},{once:true});
+  const zu=h('button',{type:'button',onclick:()=>d.close()},'Abbrechen');
+  const frage=n=>{const a=A[n],reihe=(name,ids)=>h('div',{class:'ein'},h('span',{class:'leise'},name),h('div',{class:'seg',role:'group','aria-label':name},WO.map(([w,t])=>h('button',{type:'button','aria-pressed':String(ids.every(i=>a[i]===w)),onclick:()=>{ids.forEach(i=>a[i]=w);frage(n)}},t))));
+    d.replaceChildren(h('h2',{},'Köpfe ausrichten, Schritt '+(n+1)+' von 2'),h('p',{},'Warte, bis alle stillstehen. Wohin leuchten sie, wenn du davor stehst und sie ansiehst? Vorne heißt zu dir, hinten zur Wand.'),
+      reihe('Alle gleich',l.map(f=>f.id)),l.length>1&&h('details',{open:l.some(f=>a[f.id]!==a[l[0].id])},h('summary',{},'Einzeln angeben'),l.map(f=>reihe(f.name,[f.id]))),
+      h('div',{class:'unten'},h('button',{type:'button',class:'haupt',disabled:l.some(f=>a[f.id]===undefined),onclick:()=>n?fertig():los(1)},'Weiter'),zu))};
+  const los=n=>{fahr(n*90);frage(n)};
+  const fertig=async()=>{
+    neu=kopie(rig);const schief=[];
+    for(const f of l){const w=nullpunkt(A[0][f.id],A[1][f.id]);if(w)Object.assign(neu.fixtures.find(x=>x.id===f.id),w);else schief.push(f.name)}
+    const nochmal=h('button',{type:'button',onclick:()=>{A[0]={};A[1]={};los(0)}},'Noch einmal');
+    if(schief.length){d.replaceChildren(h('h2',{},'Das passt nicht zusammen'),h('p',{},schief.join(', ')+': Zwischen den beiden Schritten dreht sich ein Kopf um eine Vierteldrehung.'),h('div',{class:'unten'},nochmal,zu));return}
+    if(!await speichere(neu))return;
+    l.forEach((f,i)=>l[i]=neu.fixtures.find(x=>x.id===f.id));l.forEach(f=>sende({ids:[f.id],...licht,pan:0,tilt:50}));
+    d.replaceChildren(h('h2',{},'Gespeichert'),h('p',{},'Jetzt müssen alle zu dir nach vorne leuchten.'),h('div',{class:'unten'},h('button',{type:'button',class:'haupt',onclick:()=>d.close()},'Stimmt'),nochmal))};
+  los(0);if(!d.open)d.showModal()}
 
 // ---------- Fixture Types ----------
 function types(){return h('section',{class:'karte'},[h('div',{class:'titel'},h('h2',{},'Fixture Types'),h('button',{class:'haupt',onclick:neuerTyp},'Neu')),

@@ -45,7 +45,7 @@ h2{font-size:.92rem;font-weight:600;color:var(--leise);margin:.9rem 0 .4rem}h2:f
 .pult.karaoke{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"buehne" "lied"}.karaoke .tasten,.karaoke .fader{display:none}.karaoke .text{font-size:clamp(1.5rem,5.4vw,4.4rem)}
 .musik i{background:linear-gradient(0deg,#1f6f8a,#54c7ec)}.licht{grid-area:licht}.musik{grid-area:musik}
 @media(max-width:62rem),(orientation:portrait){.pult{grid-template-columns:minmax(0,1fr) 4.6rem 4.6rem;grid-template-rows:minmax(9rem,32%) auto minmax(0,1fr);grid-template-areas:"buehne buehne buehne" "lied lied lied" "tasten licht musik"}}
-@media(max-width:40rem){.pult{gap:.5rem;grid-template-columns:minmax(0,1fr) 3.2rem 3.2rem}.pads{grid-template-columns:repeat(2,1fr)}.tempo,.mitnebel .tempo{grid-column:span 2}.pads button{min-height:3.8rem;font-size:.95rem}.lied img{width:3.6rem;height:3.6rem}.knoepfe button{padding:.3rem;font-size:.9rem}}
+@media(max-width:40rem){.pult{gap:.5rem;grid-template-columns:minmax(0,1fr) 3.2rem 3.2rem}.pads{grid-template-columns:repeat(2,1fr)}.tempo,.mitnebel .tempo{grid-column:span 2}.pads button{min-height:3.8rem;font-size:.95rem}.lied img{width:3.6rem;height:3.6rem}.knoepfe{flex-wrap:wrap}.knoepfe button{padding:.3rem;font-size:.9rem;flex:1 1 28%}.knoepfe .breit{flex:1 1 38%}.fader{font-size:.8rem}}
 @media(max-height:46rem) and (orientation:landscape){.pads button{min-height:4rem}.lied img{width:4rem;height:4rem}}
 `;
 class Lichtpult extends HTMLElement{
