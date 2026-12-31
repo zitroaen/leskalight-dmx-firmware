@@ -77,10 +77,13 @@ class Wuensche:
         return None
 
     # ---------- Suchen und Stöbern ----------
-    async def suche(self, text: str) -> dict[str, Any]:
-        """Titel zuerst, dazu Interpreten, Alben und Playlists."""
+    async def suche(self, text: str, mehr: bool = False) -> dict[str, Any]:
+        """Titel zuerst, dazu Interpreten, Alben und Playlists.
+
+        Spotify gibt höchstens zehn Treffer je Anfrage. Mehr dauert Sekunden, zu langsam für die Suche beim Tippen.
+        """
         m = self._mass()
-        r = await m.music.search(text.strip(), ["track", "artist", "album", "playlist"], limit=25)
+        r = await m.music.search(text.strip(), ["track"] if mehr else ["track", "artist", "album", "playlist"], limit=30 if mehr else 10)
         titel, gesehen = [], set()
         for t in r.tracks:
             if getattr(t, "available", True) is False:
@@ -99,6 +102,11 @@ class Wuensche:
             "playlists": [self._titel(x) for x in list(r.playlists)[:8]],
         }
 
+    @staticmethod
+    def _eingebaut(x: Any) -> bool:
+        orte = [getattr(p, "provider_domain", "") for p in getattr(x, "provider_mappings", None) or []]
+        return bool(orte) and all(o == "builtin" for o in orte)
+
     async def start(self) -> dict[str, Any]:
         """Anregungen, solange noch nichts gesucht wird."""
         m, listen = self._mass(), []
@@ -108,7 +116,8 @@ class Wuensche:
             _LOGGER.debug("Playlists: %s", err)
             with contextlib.suppress(Exception):
                 listen = await m.music.get_library_playlists(limit=18)
-        return {"playlists": [self._titel(x) for x in listen]}
+        # Music Assistant legt selbst Listen wie „500 Random tracks“ an, die helfen Gästen nicht
+        return {"playlists": [self._titel(x) for x in listen if not self._eingebaut(x)]}
 
     async def oeffne(self, uri: str) -> dict[str, Any]:
         """Titel eines Albums, einer Playlist oder eines Interpreten."""
