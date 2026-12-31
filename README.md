@@ -33,6 +33,10 @@ In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blacko
 
 Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffnen, einmal anmelden, dann Teilen → „Zum Home-Bildschirm“.
 
+## Eigener Raum in der 3D-Ansicht
+
+In der Rig-Datei kann `room` den Raum beschreiben, in Metern (x nach rechts, y nach oben, z von der Bühnenwand in den Raum): `box` `[xmin, xmax, Höhe, hinten, vorne]`, `view` `[x, y, z, Abstand, Drehung, Neigung]` und `lines` als Linienzüge für Wände und Möbel. Lichterketten bekommen mit `path` ihren Verlauf als Liste von Punkten.
+
 ## Fernseher
 
 Zeigt Cover, Songtext und eine Visualisierung in den Farben der Lampen. Läuft auch im Browser älterer LG-Fernseher (webOS 3). Eingestellt wird alles im Lichtpult über das Fernseher-Symbol.

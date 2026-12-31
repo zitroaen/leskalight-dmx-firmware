@@ -138,14 +138,18 @@ async function runde(){
 
 // ---------- Buehne ----------
 // Räumliche Ansicht. Meter: x nach rechts, y nach oben, z nach vorne zum Publikum. Ziehen dreht die Ansicht.
-const bild={},RAUM={x:3.2,y:3,h:-1.6,v:5},kam={dreh:.18,hoch:.2};
+// Eigener Raum im Rig: room {box:[xmin,xmax,Hoehe,hinten,vorne], view:[x,y,z,Abstand,Drehung,Neigung], lines:[[Punkt,Punkt,...]]}. Lichterketten: path [Punkt,Punkt,...]
+const bild={},NORM={box:[-3.2,3.2,3,-1.6,5],view:[0,1.25,0,9,.18,.2]},raum=()=>({...NORM,...(rig&&rig.room)}),kam={};
 // Lampen mit eigenen Pixeln stehen als senkrechte LED-Leiste auf einem Brett am Boden
 // Eigene Punkte je Farbe, zum Beispiel beim Hellball 3: Die Farben mischen sich nicht
 const getrennt=t=>t.separate??t.id==='hellball-3';
 const pixel=f=>{const t=typ(f);if(!t||wled(f))return 0;const k=(t.modes[f.mode||0]||t.modes[0]).channels.find(k=>k.f==='effect_speed');return k?k.leds||60:0};
 // Ohne eigene Position: bewegte Koepfe links und rechts auf dem Tisch, Effekte in der Mitte, Leisten aussen, WLED an der Wand
 const TISCH={h:.55,z:-1};
-function platz(f){if(f.pos)return f.pos;const l=rig.fixtures;
+// Punkt auf einer Kette, die zwischen ihren Haken leicht durchhaengt. u von 0 bis 1
+function bogen(w){const l=w.slice(1).map((p,i)=>Math.hypot(...p.map((v,k)=>v-w[i][k]))),ganz=l.reduce((a,b)=>a+b,0)||1;
+  return u=>{let s=u*ganz,i=0;while(i<l.length-1&&s>l[i])s-=l[i++];const t=Math.min(1,s/(l[i]||1)),p=w[i].map((v,k)=>v+(w[i+1][k]-v)*t);p[1]-=.07*l[i]*Math.sin(Math.PI*t);return p}}
+function platz(f){if(f.pos)return f.pos;if(f.path)return f.path[0];const l=rig.fixtures;
   if(wled(f))return[0,2.75-.33*l.filter(wled).indexOf(f),-1.5];
   const s=l.filter(pixel),p=s.indexOf(f);if(p>=0)return[(p%2?1:-1)*(2.25+.5*(p>>1)),0,-.55];
   const m=l.filter(x=>!wled(x)&&!pixel(x)),e=m.filter(x=>typ(x).role==='effect'),k=m.filter(x=>!e.includes(x)),r=[...k.slice(0,k.length>>1),...e,...k.slice(k.length>>1)],n=r.length;
@@ -172,13 +176,14 @@ function male(){
   $('#puls').style.opacity=an?.25+.75*Math.exp(-4*ph):.25;
   const c=$('#buehne');if(!c)return;
   const dpr=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*dpr),H=Math.round(c.clientHeight*dpr);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const R=raum(),[x0,x1,yo,zh,zv]=R.box,[mx,my,mz,weit,dreh,hoch=.2]=R.view;kam.dreh??=dreh;kam.hoch??=hoch;
   const g=c.getContext('2d'),sy=Math.sin(kam.dreh),cy=Math.cos(kam.dreh),sp=Math.sin(kam.hoch),cp=Math.cos(kam.hoch),brenn=Math.min(H*1.75,W*1.25);
-  const P=([x,y,z])=>{y-=1.25;const a=x*cy-z*sy,t=x*sy+z*cy,u=y*cp-t*sp,w=9-(y*sp+t*cp);return[W/2+a/w*brenn,H*.52-u/w*brenn,brenn/w]};
+  const P=([x,y,z])=>{x-=mx;y-=my;z-=mz;const a=x*cy-z*sy,t=x*sy+z*cy,u=y*cp-t*sp,w=Math.max(.5,weit-(y*sp+t*cp));return[W/2+a/w*brenn,H*.52-u/w*brenn,brenn/w]};
   g.globalCompositeOperation='source-over';g.fillStyle='#050609';g.fillRect(0,0,W,H);
   const linie=(p,q)=>{const a=P(p),b=P(q);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])};
   g.strokeStyle='#1c2030';g.lineWidth=dpr;g.beginPath();
-  for(let x=-3;x<=3;x++)linie([x,0,RAUM.h],[x,0,3]);for(let z=-1.6;z<=3.1;z+=.92)linie([-3,0,z],[3,0,z]);g.stroke();
-  g.strokeStyle='#2a3044';g.beginPath();for(const x of[-RAUM.x,RAUM.x]){linie([x,0,RAUM.h],[x,RAUM.y,RAUM.h])}linie([-RAUM.x,RAUM.y,RAUM.h],[RAUM.x,RAUM.y,RAUM.h]);linie([-RAUM.x,0,RAUM.h],[RAUM.x,0,RAUM.h]);g.stroke();
+  {const v=Math.min(3,zv);for(let x=Math.ceil(x0);x<=x1;x++)linie([x,0,zh],[x,0,v]);for(let z=zh;z<=v+.1;z+=.92)linie([Math.ceil(x0),0,z],[Math.floor(x1),0,z])}g.stroke();
+  g.strokeStyle='#2a3044';g.beginPath();for(const x of[x0,x1])linie([x,0,zh],[x,yo,zh]);linie([x0,yo,zh],[x1,yo,zh]);linie([x0,0,zh],[x1,0,zh]);for(const l of R.lines||[])l.forEach((p,i)=>i&&linie(l[i-1],p));g.stroke();
   // Tisch fuer alles, was keine eigene Position hat
   const flaeche=(ecken,fuell)=>{g.fillStyle=fuell;g.beginPath();ecken.forEach((e,i)=>{const p=P(e);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});g.closePath();g.fill()};
   if(rig.fixtures.some(f=>!f.pos&&!f.hanging&&!wled(f)&&!pixel(f)&&typ(f).role!=='fog')){const a=1.8,o=TISCH.h,v=TISCH.z+.3,u=TISCH.z-.3;
@@ -191,7 +196,7 @@ function male(){
     const o=platz(f),d=st.blackout?0:Math.min(1,b.dim),[X,Y,M]=P(o),um=f.hanging?-1:1;
     let nur=-1;const farbe=a=>`rgba(${[b.r+.4*b.uv,b.g,b.b+.9*b.uv].map((v,i)=>nur<0||nur===i?Math.round(255*Math.min(1,v)):0).join()},${a})`;
     // Strahl bis zur Wand, Decke oder zum Boden
-    const strahl=(v,kraft,breit)=>{let L=8;[[RAUM.x,-RAUM.x],[RAUM.y,0],[RAUM.v,RAUM.h]].forEach(([p,m],i)=>{if(Math.abs(v[i])>1e-3){const t=((v[i]>0?p:m)-o[i])/v[i];if(t>.05&&t<L)L=t}});
+    const strahl=(v,kraft,breit)=>{let L=8;[[x1,x0],[yo,0],[zv,zh]].forEach(([p,m],i)=>{if(Math.abs(v[i])>1e-3){const t=((v[i]>0?p:m)-o[i])/v[i];if(t>.05&&t<L)L=t}});
       const e=o.map((q,i)=>q+v[i]*L),[ex,ey,em]=P(e),dx=ex-X,dy=ey-Y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,r1=.035*M,r2=breit*L*em,fl=g.createLinearGradient(X,Y,ex,ey);
       fl.addColorStop(0,farbe(kraft));fl.addColorStop(1,farbe(kraft*.18));g.fillStyle=fl;g.beginPath();g.moveTo(X+nx*r1,Y+ny*r1);g.lineTo(ex+nx*r2,ey+ny*r2);g.lineTo(ex-nx*r2,ey-ny*r2);g.lineTo(X-nx*r1,Y-ny*r1);g.fill();
       const s=g.createRadialGradient(ex,ey,0,ex,ey,r2*1.5);s.addColorStop(0,farbe(kraft*.8));s.addColorStop(1,farbe(0));g.fillStyle=s;g.fillRect(ex-r2*1.5,ey-r2*1.5,r2*3,r2*3)};
@@ -211,8 +216,8 @@ function male(){
       continue}
     if(wled(f)){
       // Lichterkette: haengt in zwei Boegen durch, einzelne Lichter glitzern
-      const N=48;g.strokeStyle='#ffffff14';g.lineWidth=.012*M;g.beginPath();
-      const pk=i=>{const u=i/(N-1),s=Math.sin(Math.PI*(u*2%1));return P([o[0]-2.6+5.2*u,o[1]-.22*s,o[2]])};
+      const N=f.path?80:48,weg=f.path&&bogen(f.path);g.strokeStyle='#ffffff14';g.lineWidth=.012*M;g.beginPath();
+      const pk=i=>{const u=i/(N-1),s=Math.sin(Math.PI*(u*2%1));return P(weg?weg(u):[o[0]-2.6+5.2*u,o[1]-.22*s,o[2]])};
       for(let i=0;i<N;i++){const q=pk(i);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.stroke();
       if(d>.01)for(let i=0;i<N;i++){const q=pk(i),t=performance.now()/520+i*.37+f.id*5.3,k=Math.sin(Math.floor(t)*12.9898+i*78.233)*43758.5453,hell=k-Math.floor(k)<.18?1-(t%1):0,r=(.03+.03*hell)*q[2];
         g.fillStyle=farbe(.18*d);g.beginPath();g.arc(q[0],q[1],r*2.6,0,7);g.fill();g.fillStyle=hell>.05?`rgba(255,255,255,${(.4+.6*hell)*d})`:farbe(.9*d);g.beginPath();g.arc(q[0],q[1],r*.7,0,7);g.fill()}}
