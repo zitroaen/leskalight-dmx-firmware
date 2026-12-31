@@ -12,7 +12,7 @@ from .zentrale import AUS, AUTO, LeskaEintrag, Zentrale
 
 # Wert am Gerät -> Auswahl (übersetzt in translations)
 FEST = {
-    "energy": {"calm": "calm", "auto": "auto", "full": "full"},
+    "energy": {"calm": "calm", "auto": "auto", "full": "full", "fixed": "fixed"},
     "change": {16: "often", 32: "normal", 64: "rarely", 0: "hold"},
     "source": {"auto": "auto", "ma": "ma", "mic": "mic", "tempo": "tempo"},
 }

@@ -73,13 +73,15 @@ void starteRig() {
 }
 
 // ---------- Einstellungen ----------
-const char *const QUELLE_WAHL[] = {"auto", "ma", "mic", "tempo"}, *const ENERGIE_WAHL[] = {"calm", "auto", "full"};
+const char *const QUELLE_WAHL[] = {"auto", "ma", "mic", "tempo"}, *const ENERGIE_WAHL[] = {"auto", "fixed", "calm", "full"};
 int suche(const char *t, const char *const *l, int n) { for (int i = 0; i < n; i++) if (!strcmp(t, l[i])) return i; return -1; }
 
 // Nur mit gesperrtem Schloss aufrufen
 void nimmWahl(JsonObjectConst d) {
   ShowWahl &w = automatik.wahl; int i;
-  if ((i = suche(d["energy"] | "", ENERGIE_WAHL, 3)) >= 0) w.energie = i;
+  // "calm" und "full" sind feste Werte. "level" allein verschiebt den Regler, bei "auto" wandert er zurueck
+  if ((i = suche(d["energy"] | "", ENERGIE_WAHL, 4)) >= 0) { if (!i) automatik.folge(); else { automatik.halteEnergie(); if (i > 1) automatik.regle(i == 2 ? 0.15f : 0.9f); } }
+  if (d["level"].is<float>()) automatik.regle(d["level"]);
   if ((i = suche(d["source"] | "", QUELLE_WAHL, 4)) >= 0) quelle = (Quelle)i;
   if (d["palette"].is<const char *>()) {
     w.palette = -1; if (automatik.albumDa) automatik.palette = Automatik::ALBUM;
@@ -93,7 +95,7 @@ void nimmWahl(JsonObjectConst d) {
 }
 void wahlNach(JsonObject o) {
   const ShowWahl &w = automatik.wahl;
-  o["energy"] = ENERGIE_WAHL[w.energie]; o["source"] = QUELLE_WAHL[quelle]; o["change"] = w.wechsel; o["strobe"] = w.strobe;
+  o["energy"] = ENERGIE_WAHL[w.energie]; if (w.energie == E_FEST) o["level"] = lroundf(automatik.energieFest() * 100) / 100.0; o["source"] = QUELLE_WAHL[quelle]; o["change"] = w.wechsel; o["strobe"] = w.strobe;
   o["palette"] = w.palette < 0 ? "" : showDaten->palette[w.palette].name; o["lead"] = vorlauf; o["fog"] = nebelAuto; o["show"] = (const char *)showDaten->name; o["master"] = master;
 }
 void sichereWahl() {
@@ -179,7 +181,7 @@ void starteShow() {
 }
 
 /* Anweisungen: {"mode":"auto"|"test"|"off"}, {"blackout":true}, {"find":3}, {"ids":[1,2],"dim":1,"r":1,...},
-   {"set":{"energy":"calm","palette":"Neon",...}}, {"cue":"Welle"}, {"next":true}, {"tap":true}, {"bpm":124}, {"free":true}, {"bump":"flash"|"strobe"|""} */
+   {"set":{"energy":"auto"|"fixed","level":0.7,"palette":"Neon",...}}, {"cue":"Welle"}, {"next":true}, {"tap":true}, {"bpm":124}, {"free":true}, {"bump":"flash"|"strobe"|""} */
 String live(const String &text) {
   JsonDocument d;
   if (deserializeJson(d, text) || !d.is<JsonObject>()) return "Die Daten sind nicht lesbar";
@@ -242,7 +244,7 @@ void liveNach(JsonObject o) {
   o["beat"] = schlag; o["bpm"] = bpm; o["src"] = QUELLE_WAHL[aktiv]; o["maBeat"] = ma; o["ma"] = fahrplan.gueltig(t); o["title"] = (const char *)titel; o["artist"] = (const char *)interpret; o["locked"] = takt.fest; o["sure"] = takt.sicher;
   o["mic"] = mikroDa; o["music"] = mikroHoert; o["level"] = takt.pegel; o["volts"] = mikroVolt; o["loud"] = mikroLaut;
   o["cue"] = automatik.cue >= 0 ? showDaten->cue[automatik.cue].name : ""; o["part"] = TEIL_NAME[automatik.teil];
-  o["energy"] = takt.energie; o["pal"] = automatik.farbName(); o["album"] = automatik.albumDa;
+  o["energy"] = takt.energie; o["eAuto"] = lroundf(automatik.energieAuto() * 1000) / 1000.0; o["eNow"] = lroundf(automatik.energieJetzt() * 1000) / 1000.0; o["pal"] = automatik.farbName(); o["album"] = automatik.albumDa;
   if (automatik.albumDa) for (int i = 0; i < 3; i++) { const Farbe &f = automatik.farben(Automatik::ALBUM).f[i]; char h[8]; snprintf(h, sizeof h, "#%02x%02x%02x", (int)lroundf(f.r * 255), (int)lroundf(f.g * 255), (int)lroundf(f.b * 255)); o["cover"].add(h); }
   JsonArray a = o["out"].to<JsonArray>();
   auto rund = [](float x) { return lroundf(x * 100) / 100.0; };

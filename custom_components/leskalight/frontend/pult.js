@@ -32,6 +32,9 @@ svg{width:1.6rem;height:1.6rem;fill:currentColor;display:block;margin:auto}
 .wahl[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--akz);background:#3a3320}
 .tempo{grid-column:span 2}.mitnebel .tempo{grid-column:auto}.show.start{background:var(--akz);color:#1d1400}.show.start small{color:inherit}.dunkel{color:#ff8c81;box-shadow:inset 0 0 0 2px #ff5b4d80}
 .tempo b{font-size:1.7rem;line-height:1;font-variant-numeric:tabular-nums;display:block}.tempo.schlag{box-shadow:inset 0 0 0 2px var(--akz)}
+.energie{background:var(--karte);border-radius:1rem;padding:.55rem .7rem .7rem}.ezeile{display:flex;align-items:center;gap:.8rem}.ezeile>span{font-size:.9rem;color:var(--leise)}.ewert{flex:1;min-width:0}.ewert .leise{font-size:.88rem;font-variant-numeric:tabular-nums}.ewert b{font-variant-numeric:tabular-nums}.energie:has(.ab) .ewert b{color:var(--akz)}.ezeile+.ezeile{margin-top:.35rem}.ezeile .seg{flex:none}.ezeile .seg button{min-height:2.8rem;padding:.3rem .9rem}
+.ebahn{position:relative;flex:1;height:3.2rem;touch-action:none;cursor:pointer;--g:2.6rem;--a:.5;--n:.5;border-radius:1rem}.ebahn i{position:absolute;pointer-events:none}.spur{left:0;right:0;top:50%;height:.9rem;margin-top:-.45rem;border-radius:1rem;background:linear-gradient(90deg,#2d5bd1,#26a69a 32%,#e0b13a 62%,#ff6a2b 82%,#ff3355)}
+.ebahn .strich{left:calc(var(--g)/2 + (100% - var(--g))*var(--a));top:.15rem;bottom:.15rem;width:.28rem;margin-left:-.14rem;border-radius:1rem;background:#fff;box-shadow:0 0 0 .14rem #0b0c12;transition:left .3s linear}.ebahn .griff{left:calc((100% - var(--g))*var(--n));top:50%;width:var(--g);height:var(--g);margin-top:calc(var(--g)/-2);box-sizing:border-box;border-radius:50%;border:.28rem solid #f4f5fb;background:#0b0c1266;box-shadow:0 .2rem .8rem #000a;transition:left .3s linear}.ebahn.zieht .griff{transition:none}.ebahn.ab .griff{border-color:var(--akz)}@media(max-width:40rem){.ezeile .seg button{padding:.3rem .5rem;font-size:.9rem}}
 .fern[hidden]{display:none}.fern button{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.4rem;color:var(--text)}.fern svg{width:1.4rem;margin:0;flex:none}.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.35rem}.seg button{color:var(--leise);padding:.3rem}.seg button[aria-pressed=true]{color:var(--text);font-weight:650}
 .looks{flex:1;min-height:0;overflow-y:auto;background:var(--karte);border-radius:1rem;padding:.7rem;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 h2{font-size:.92rem;font-weight:600;color:var(--leise);margin:.9rem 0 .4rem}h2:first-child{margin-top:0}
@@ -103,6 +106,20 @@ class Lichtpult extends HTMLElement{
     for(const x of['pointerup','pointercancel','lostpointercapture'])bahn.addEventListener(x,()=>{if(zieht){zieht=false;bahn.ruhe=Date.now()}});
     bahn.addEventListener('keydown',e=>{const d={ArrowUp:5,ArrowDown:-5}[e.key];if(d&&lies()!=null){e.preventDefault();stelle(lies()+d)}});
     this.schau(()=>{if(!zieht&&Date.now()-(bahn.ruhe||0)>1500)mal(lies())});return h('div',{class:'fader '+klasse},h('span',{},name),bahn,zahl)}
+  // Energie von ruhig bis voll. Der Strich zeigt den Wert der Automatik, der Knopf den, der gilt.
+  // Bei Automatisch wandert der Knopf nach dem Verschieben langsam zum Strich zurueck, das rechnet das Geraet.
+  energie(S){let zieht=false,um=0,zuletzt=-1;const griff=h('i',{class:'griff'}),strich=h('i',{class:'strich'}),spur=h('i',{class:'spur'}),wert=h('b'),text=h('div',{class:'leise'}),
+      bahn=h('div',{class:'ebahn',role:'slider',tabindex:0,'aria-label':'Energie','aria-valuemin':0,'aria-valuemax':100},spur,strich,griff),pz=v=>Math.round(v*100)+' %',
+      wahl=[['auto','Automatisch'],['fixed','Fest']].map(([w,t])=>h('button',{class:'wahl',onclick:()=>{um=0;const s=S();if(w==='auto')s.eNow=s.eAuto;this.setze({energy:w})}},t)),
+      stelle=v=>{v=Math.max(0,Math.min(1,Math.round(v*100)/100));um=Date.now();S().eNow=v;mal();if(v!==zuletzt)this.sende({set:{level:v}});zuletzt=v},
+      nach=e=>{const r=bahn.getBoundingClientRect(),g=griff.offsetWidth;stelle((e.clientX-r.left-g/2)/(r.width-g))},
+      mal=()=>{const s=S(),auto=s.set.energy==='auto',a=s.eAuto??.5,n=s.eNow??a,ab=Math.abs(n-a)>.02;bahn.style.setProperty('--a',a);bahn.style.setProperty('--n',n);bahn.classList.toggle('ab',ab);bahn.setAttribute('aria-valuenow',Math.round(n*100));
+        wahl.forEach((b,i)=>b.setAttribute('aria-pressed',auto===!i));wert.textContent=pz(n);text.textContent='Automatik '+pz(a)};
+    bahn.addEventListener('pointerdown',e=>{zieht=true;zuletzt=-1;bahn.classList.add('zieht');bahn.setPointerCapture(e.pointerId);nach(e)});bahn.addEventListener('pointermove',e=>zieht&&nach(e));
+    for(const x of['pointerup','pointercancel','lostpointercapture'])bahn.addEventListener(x,()=>{if(zieht){zieht=false;um=Date.now();bahn.classList.remove('zieht');mal()}});
+    bahn.addEventListener('keydown',e=>{const d={ArrowRight:.05,ArrowUp:.05,ArrowLeft:-.05,ArrowDown:-.05}[e.key];if(d){e.preventDefault();stelle((S().eNow??.5)+d)}});
+    this.schau(()=>{if(!zieht&&Date.now()-um>700)mal()});
+    return h('div',{class:'energie'},h('div',{class:'ezeile'},h('div',{class:'ewert'},h('div',{},'Energie ',wert),text),h('div',{class:'seg'},wahl)),h('div',{class:'ezeile'},h('span',{},'Ruhig'),bahn,h('span',{},'Voll')))}
   // Musik suchen und wuenschen, auf Wunsch nur fuer Gaeste
   musikseite(zeigen){
     if(!this.wunsch){this.wunsch=macheMusik({h,svg,zeit,ZEICHEN,ruf:n=>this.ruf(n),zurueck:()=>this.musikseite(false),spiele:(a,v)=>this.ruf({type:'leskalight/music',action:a,...(v===undefined?{}:{value:v})})});this.shadowRoot.append(this.wunsch.element)}
@@ -184,7 +201,7 @@ class Lichtpult extends HTMLElement{
     // Spontan auf den Fernseher, nur sichtbar, wenn er laeuft. Noch ein Tipp blendet wieder aus
     const fern=h('div',{class:'seg fern',role:'group','aria-label':'Kurz auf den Fernseher'},[['text','Schriftzug zeigen'],['uhr','Uhr zeigen']].map(([w,t])=>{const b=h('button',{class:'wahl',onclick:async()=>{this.tv.zeig=this.tv.zeig===w?'':w;this.frisch();try{await this.ruf({type:'leskalight/tv',show:w})}catch(e){this.netz.textContent=e.message;setTimeout(()=>this.netz.textContent='',4000)}}},svg(ZEICHEN.tv),t);this.schau(()=>b.setAttribute('aria-pressed',this.tv.zeig===w));return b}));
     this.schau(()=>fern.hidden=!this.tv.online);
-    const energie=h('div',{class:'seg',role:'group','aria-label':'Energie'},[['calm','Ruhig'],['auto','Automatisch'],['full','Voll']].map(([w,t])=>{const b=h('button',{class:'wahl',onclick:()=>this.setze({energy:w})},t);this.schau(()=>b.setAttribute('aria-pressed',S().set.energy===w));return b}));
+    const energie=this.energie(S);
     const look=c=>{const b=h('button',{class:'wahl',onclick:()=>{S().cue=c;S().mode='auto';this.sende({cue:c});this.frisch()}},c);this.schau(()=>b.setAttribute('aria-pressed',S().mode==='auto'&&S().cue===c));return b};
     const drin=new Set(Object.values(this.show.sections).flat()),extra=this.show.cues.filter((c,i)=>!drin.has(i));
     const farben=[['','Automatisch',null],...this.show.palettes.map(p=>[p.name,p.name,p.colors])].map(([w,t,f])=>{const m=h('span',{},(f||['#444','#666','#888']).map(x=>h('i',{style:'background:'+x}))),n=h('div',{},t),b=h('button',{class:'wahl farbe',onclick:()=>this.setze({palette:w})},m,n);this.schau(()=>{b.setAttribute('aria-pressed',S().set.palette===w);if(!w){(S().cover||[]).forEach((x,i)=>{if(m.children[i])m.children[i].style.background=S().album?x:['#444','#666','#888'][i]});n.textContent=S().album?'Album-Cover':'Automatisch'}});return b});

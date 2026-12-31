@@ -48,7 +48,8 @@
         "state": {
           "calm": "Ruhig",
           "auto": "Automatisch",
-          "full": "Voll"
+          "full": "Voll",
+          "fixed": "Fest eingestellt"
         }
       },
       "change": {

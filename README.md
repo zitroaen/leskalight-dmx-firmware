@@ -29,7 +29,9 @@ Voraussetzung: Home Assistant ab 2026.10, Music Assistant ab 2.10.7. Aktionen: `
 
 ## Lichtpult fürs iPad
 
-In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blackout, Blitz, Strobe, Looks, Farben, Tempo, Licht- und Musikregler, Titel überspringen, Karaoke mit Songtext. Unter „Momente“ liegen kurze Szenen, die auch der Songtext auslöst: Feuer, Gewitter, Himmel, Hände hoch, Feuerwerk („Feuerwerk“, „Rakete“, „explode“ …) und Blaulicht („Polizei“, „police“, „Sirene“ …).
+In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blackout, Blitz, Strobe, Looks, Farben, Tempo, Energie, Licht- und Musikregler, Titel überspringen, Karaoke mit Songtext. Unter „Momente“ liegen kurze Szenen, die auch der Songtext auslöst: Feuer, Gewitter, Himmel, Hände hoch, Feuerwerk („Feuerwerk“, „Rakete“, „explode“ …) und Blaulicht („Polizei“, „police“, „Sirene“ …).
+
+**Energie** ist ein Regler von ruhig bis voll. Der weiße Strich zeigt, was die Automatik aus der Musik macht, der runde Knopf, was gilt. Bei „Automatisch“ lässt er sich jederzeit verschieben. Er bleibt zehn Sekunden stehen und wandert dann in etwa 50 Sekunden zurück, noch ein Tipp auf „Automatisch“ holt ihn sofort zurück. Bei „Fest“ bleibt er stehen. Pausen in der Musik beruhigen das Licht immer.
 
 Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffnen, einmal anmelden, dann Teilen → „Zum Home-Bildschirm“.
 

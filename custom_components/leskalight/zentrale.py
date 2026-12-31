@@ -564,15 +564,16 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         return len(self._stellen)
 
     # ---------- Stil je Titel ----------
-    FELDER = ("energy", "palette", "change", "show")
+    # "level" gibt es nur bei fester Energie. Danach richtet sich auch die Reihenfolge: erst "energy", dann "level"
+    FELDER, EINSTELLEN = ("energy", "level", "palette", "change", "show"), ("energy", "level", "palette", "change")
 
     def _stelle_titelstil(self, kennung: str) -> None:
         stil = self.merk["stile"].get(kennung)
-        jetzt = {k: self.data["set"][k] for k in self.FELDER} if self.data else None
+        jetzt = {k: self.data["set"][k] for k in self.FELDER if k in self.data["set"]} if self.data else None
         if stil:
             if self._vor_titelstil is None:
                 self._vor_titelstil = jetzt
-            befehle: dict[str, Any] = {"set": {k: v for k, v in stil.items() if k in ("energy", "palette", "change")}}
+            befehle: dict[str, Any] = {"set": {k: v for k, v in stil.items() if k in self.EINSTELLEN}}
             if jetzt and stil.get("show") not in (None, jetzt["show"]):
                 befehle["show"] = stil["show"]
             if stil.get("cue"):
@@ -580,7 +581,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
             self.hass.async_create_task(self._leise(**befehle))
         elif (alt := self._vor_titelstil) is not None:
             self._vor_titelstil = None
-            befehle = {"set": {k: alt[k] for k in ("energy", "palette", "change")}}
+            befehle = {"set": {k: alt[k] for k in self.EINSTELLEN if k in alt}}
             if jetzt and alt["show"] != jetzt["show"]:
                 befehle["show"] = alt["show"]
             self.hass.async_create_task(self._leise(**befehle))
@@ -594,7 +595,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         """Aktuelle Einstellungen für den laufenden Titel merken."""
         if not self._titel_id:
             raise HomeAssistantError("Es läuft gerade kein bekannter Titel")
-        stil = {k: self.data["set"][k] for k in self.FELDER}
+        stil = {k: self.data["set"][k] for k in self.FELDER if k in self.data["set"]}
         if stil["change"] == 0:
             stil["cue"] = self.data["cue"]
         await self.merke(stile=self.merk["stile"] | {self._titel_id: stil})

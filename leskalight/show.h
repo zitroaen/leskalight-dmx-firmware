@@ -143,7 +143,7 @@ class ShowLeser {
 };
 
 // ---------- Automatik ----------
-enum EnergieWahl : uint8_t { E_RUHIG, E_AUTO, E_VOLL };
+enum EnergieWahl : uint8_t { E_AUTO, E_FEST };
 struct ShowWahl {                    // was man in der Oberflaeche einstellt
   uint8_t energie = E_AUTO;
   int8_t palette = -1;               // -1: selbst waehlen
@@ -161,6 +161,15 @@ inline bool strobe(double schlag, double schlaegeJeSek) {
 
 class Automatik {
  public:
+  // ---------- Energie auf einer Skala von 0 (ruhig) bis 1 (voll) ----------
+  // Die Automatik hat ihren Wert aus Musikteil und Lautheit. Der Mensch kann ihn verschieben: Bei E_AUTO wandert der Regler danach
+  // langsam zurueck, bei E_FEST bleibt er stehen.
+  float energieAuto() const { return autoZeig; }
+  float energieJetzt() const { return jetztWert; }
+  float energieFest() const { return wahl.energie == E_FEST ? nutzer : -1; }
+  void regle(float x) { nutzer = grenze(x, 0, 1); jetztWert = nutzer; seitNutzer = uhr; eiligBis = schlag + 8; }
+  void folge() { wahl.energie = E_AUTO; nutzer = -1; jetztWert = autoZeig; eiligBis = schlag + 8; }
+  void halteEnergie() { if (wahl.energie != E_FEST) { nutzer = jetztWert; wahl.energie = E_FEST; } }
   double tempo() const { return 1 / sekJeSchlag; }                       // Schlaege je Sekunde
   const ShowDaten *d = nullptr;
   ShowWahl wahl;
@@ -186,8 +195,7 @@ class Automatik {
     if (!d || !d->cues) return;
     double vorher = schlag; schlag = s; sekJeSchlag = 60 / grenze(bpm, 30, 240);
     if (fabs(s - vorher) > 8) { seitCue = s - 8; seitWechsel = s - 8; }    // Uhr wurde neu gestellt
-    if (wahl.energie == E_RUHIG) { energie *= 0.45f; if (q > T_GROOVE) q = T_GROOVE; if (q == T_GROOVE && energie < 0.35f) q = T_RUHIG; }
-    if (wahl.energie == E_VOLL) { energie = fminf(1, energie * 0.6f + 0.5f); if (q == T_RUHIG) q = T_GROOVE; }
+    mischeEnergie(s - vorher, q, energie, bass, dropJetzt);
     quelle[1] = energie; quelle[2] = bass; quelle[3] = pegel;
     if (festerCue >= 0) { nimmCue(festerCue, einwurfLang ? 0.5f : 1); festerCue = -1; teil = q; vonHand = !einwurfLang; einwurfBis = einwurfLang ? s + einwurfLang : -1; einwurfLang = 0; return; }
     bool aufSchlag = floor(s) != floor(vorher), aufTakt = aufSchlag && ((long long)floor(s)) % 4 == 0;
@@ -206,7 +214,7 @@ class Automatik {
     if (dropJetzt && q == T_DROP) { teil = q; waehle(true); return; }
     if (vonHand && s - seitCue < fmax(16, wahl.wechsel)) { teil = q; return; }   // selbst gewaehlter Look bleibt eine Weile
     vonHand = false;
-    if (q != teil && q != T_DROP && aufTakt) { teil = q; waehle(false); return; }
+    if (q != teil && q != T_DROP && (aufTakt || (aufSchlag && s < eiligBis))) { eiligBis = -1; teil = q; waehle(false); return; }
     if (q == T_DROP && teil != T_DROP && aufSchlag) { teil = q; waehle(true); return; }
     double lang = teil == T_DROP ? fmin(16, wahl.wechsel) : wahl.wechsel;
     if (aufTakt && s - seitCue >= lang - 0.5) waehle(false);
@@ -231,6 +239,32 @@ class Automatik {
   }
 
  private:
+  float autoZeig = 0.3f, jetztWert = 0.3f, nutzer = -1; double uhr = 0, seitNutzer = 0, eiligBis = -1; Teil nutzerTeil = T_GROOVE;
+  static constexpr float BLEIBT = 10, ZURUECK = 50;        // Sekunden, die der Regler stehen bleibt und dann zum Zurueckwandern braucht
+  static float skala(Teil q, float e) {
+    switch (q) {
+      case T_STILLE: return 0;
+      case T_RUHIG: return 0.05f + 0.25f * grenze(e / 0.5f, 0, 1);
+      case T_GROOVE: return 0.33f + 0.3f * grenze((e - 0.3f) / 0.6f, 0, 1);
+      case T_AUFBAU: return 0.66f + 0.12f * grenze(e, 0, 1);
+      default: return 0.82f + 0.18f * grenze((e - 0.4f) / 0.6f, 0, 1);
+    }
+  }
+  void mischeEnergie(double schlaege, Teil &q, float &energie, float &bass, bool &dropJetzt) {
+    float dt = schlaege > 0 && schlaege < 8 ? schlaege * sekJeSchlag : 0; uhr += dt;
+    autoZeig += (skala(q, energie) - autoZeig) * fminf(1, dt / 0.8f);
+    float k = 0;                                           // wie stark der Mensch gilt
+    if (nutzer >= 0) { float x = wahl.energie == E_FEST ? 0 : grenze((uhr - seitNutzer - BLEIBT) / ZURUECK, 0, 1); k = 1 - x * x * (3 - 2 * x); if (k <= 0) nutzer = -1; }
+    jetztWert = k > 0 ? autoZeig + (nutzer - autoZeig) * k : autoZeig;
+    float weg = jetztWert - autoZeig;
+    if (q == T_STILLE || fabsf(weg) < 0.03f) { nutzerTeil = q == T_AUFBAU ? T_GROOVE : q; return; }
+    // Etwas Spielraum an den Grenzen, sonst springt der Musikteil hin und her
+    float a = nutzerTeil <= T_RUHIG ? 0.36f : 0.29f, b = nutzerTeil == T_DROP ? 0.76f : 0.82f;
+    nutzerTeil = jetztWert < a ? T_RUHIG : jetztWert < b ? T_GROOVE : T_DROP;
+    if (!(q == T_AUFBAU && nutzerTeil == T_GROOVE)) q = nutzerTeil;
+    if (q != T_DROP) dropJetzt = false;
+    energie = grenze(energie + weg * 1.2f, 0, 1); if (weg < 0) bass *= 1 + weg * 0.7f;
+  }
   static constexpr float TAU = 6.2831853f;
   uint32_t zufall = 1, cueSaat = 1, altSaat = 1;
   int alt = -1, alteFarbe = 0, festerCue = -1, zuletzt[4] = {-1, -1, -1, -1}, seitFarbe = 0;

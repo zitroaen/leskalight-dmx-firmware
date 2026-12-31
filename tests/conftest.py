@@ -49,7 +49,7 @@ class GeraetAttrappe(asyncio.DatagramProtocol):
         return {
             "mode": self.modus, "blackout": self.blackout, "set": self.set, "beat": 1.0, "bpm": 124.0, "src": "tempo", "maBeat": False, "ma": False,
             "title": self.titel, "fwWish": self.wunsch, "artist": "", "locked": False, "sure": 0, "mic": False, "music": False, "level": 0, "volts": 0, "loud": 0,
-            "cue": self.cue, "part": "groove", "energy": 0.5, "pal": "Ozean", "album": False,
+            "cue": self.cue, "part": "groove", "energy": 0.5, "eAuto": 0.48, "eNow": 0.48, "pal": "Ozean", "album": False,
             "out": [[f["id"], 0.5, 1, 0, 0, 0, 0, 0, 0, 0] for f in self.rig["fixtures"]],
         }
 

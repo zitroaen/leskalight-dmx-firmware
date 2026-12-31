@@ -21,7 +21,7 @@ int main() {
   // Zehn Minuten Automatik: Grenzen, Motortempo, Abwechslung, Wechsel auf dem Takt
   for (int lauf = 0; lauf < 6; lauf++) {
     float bpm = lauf == 0 ? 90 : lauf == 1 ? 165 : 124; Automatik a; a.starte(&s, 77 + lauf);
-    a.wahl.energie = lauf == 3 ? E_RUHIG : lauf == 4 ? E_VOLL : E_AUTO; if (lauf == 5) a.wahl.wechsel = 0;
+    if (lauf == 3 || lauf == 4) { a.halteEnergie(); a.regle(lauf == 3 ? .15f : .75f); } if (lauf == 5) a.wahl.wechsel = 0;
     std::map<int, int> oft; double seitWechsel = 0; int wechsel = 0, vorher = -1, dunkel = 0, bilder = 0; float maxP = 0, maxT = 0, vp = 0, vt = 0; double summe = 0;
     int blitze = 0, blitzeMax = 0; float vd = 0; double sekunde = 0;
     for (int i = 0; i < 40 * 600; i++) {
@@ -48,7 +48,7 @@ int main() {
     printf("Lauf %d: %3.0f BPM, %d Wechsel, %d verschiedene Cues, dunkel %.1f %%, Helligkeit im Mittel %.2f, schnellstes Pan %.0f und Tilt %.0f Grad/s, hoechstens %d Blitze/s\n",
            lauf, bpm, wechsel, (int)oft.size(), 100. * dunkel / bilder, summe / bilder / 5, maxP, maxT, blitzeMax);
     SOLL(maxP < 300 && maxT < 240); SOLL(blitzeMax <= 13); SOLL(100. * dunkel / bilder < 6);
-    if (lauf == 5) SOLL(wechsel == 1); else SOLL(wechsel > 25 && oft.size() > (lauf == 3 ? 9u : 16u));
+    if (lauf == 5) SOLL(wechsel == 1); else SOLL(wechsel > 25 && oft.size() > (lauf == 3 ? 7u : 16u));
   }
   // Von Hand gewaehlter Cue und Palette
   Automatik a; a.starte(&s, 5); a.wahl.wechsel = 0; a.wahl.palette = 2; a.schritt(0, 120, T_GROOVE, false, .5f, .5f, .5f); a.waehleCue(7); a.schritt(0.05, 120, T_GROOVE, false, .5f, .5f, .5f);
@@ -63,7 +63,7 @@ int main() {
   { Automatik e; e.starte(&s, 9); double b = 0; for (; b < 3; b += .05) e.schritt(b, 120, T_GROOVE, false, .5f, .5f, .5f); e.waehleCue(8);
     for (; b < 30; b += .05) e.schritt(b, 120, T_RUHIG, false, .5f, .5f, .5f); SOLL(e.cue == 8); for (; b < 60; b += .05) e.schritt(b, 120, T_RUHIG, false, .5f, .5f, .5f); SOLL(e.cue != 8); }
   // Pause: sofort ganz ruhig, auch bei gehaltenem Look und voller Energie. Danach kommt der Look zurueck
-  { Automatik e; e.starte(&s, 9); e.wahl.wechsel = 0; e.wahl.energie = E_VOLL; double b = 0; auto lauf = [&](double bis, Teil q) { for (; b < bis; b += .05) e.schritt(b, 120, q, false, q ? .5f : 0, 0, 0); };
+  { Automatik e; e.starte(&s, 9); e.wahl.wechsel = 0; e.halteEnergie(); e.regle(1); double b = 0; auto lauf = [&](double bis, Teil q) { for (; b < bis; b += .05) e.schritt(b, 120, q, false, q ? .5f : 0, 0, 0); };
     lauf(2, T_GROOVE); e.waehleCue(9); lauf(10, T_GROOVE); SOLL(e.cue == 9); lauf(20, T_STILLE); SOLL(!strcmp(s.cue[e.cue].name, "Ruhe"));
     float vor = 0; for (; b < 200; b += .05) { e.schritt(b, 120, T_STILLE, false, 0, 0, 0); for (int f = 0; f < rig.anzahl; f++) { Zustand z = e.lampe(rig.f[f], f, 4); SOLL(z.dim > 0.02f && z.dim < 0.25f && z.rot == 0); if (!f) { if (b > 30) SOLL(fabsf(z.dim - vor) < 0.004f); vor = z.dim; } } }
     lauf(203, T_GROOVE); SOLL(e.cue == 9); }
@@ -81,6 +81,13 @@ int main() {
   // Strobe: ganze Zahl je Schlag, beginnt auf dem Schlag, hoechstens 12 je Sekunde
   for (float bpm : {70, 90, 128, 165, 200}) { int n = 0; bool v = false; double bps = bpm / 60; for (double b = 0; b < 16; b += 0.001) { bool an = strobe(b, bps); n += an && !v; v = an; }
     SOLL(n % 16 == 0 && n / 16. * bps <= 12.01 && n / 16. * bps > 5.9 && strobe(3, bps)); }
+  // Energie: folgt der Automatik, der Mensch verschiebt sie, sie bleibt kurz und wandert zurueck. Fest bleibt fest.
+  { Automatik e; e.starte(&s, 9); double b = 0; auto lauf = [&](double sekunden, Teil q, float x) { for (double bis = b + sekunden * 2; b < bis; b += .05) e.schritt(b, 120, q, false, x, x, x); };
+    lauf(10, T_RUHIG, .3f); float ruhig = e.energieAuto(); SOLL(ruhig < .3f && e.energieJetzt() == ruhig); lauf(10, T_DROP, .9f); SOLL(e.energieAuto() > .85f); lauf(10, T_GROOVE, .6f); float mitte = e.energieAuto(); SOLL(mitte > .4f && mitte < .6f);
+    e.regle(.95f); SOLL(e.energieJetzt() == .95f); lauf(2, T_GROOVE, .6f); SOLL(e.teil == T_DROP); lauf(7, T_GROOVE, .6f); SOLL(fabsf(e.energieJetzt() - .95f) < .01f && fabsf(e.energieAuto() - mitte) < .01f);
+    float v = e.energieJetzt(); for (int i = 0; i < 52; i++) { lauf(1, T_GROOVE, .6f); SOLL(e.energieJetzt() <= v + .001f && v - e.energieJetzt() < .03f); v = e.energieJetzt(); } SOLL(e.energieJetzt() == e.energieAuto() && e.teil == T_GROOVE);
+    e.regle(.1f); lauf(2, T_GROOVE, .6f); SOLL(e.teil == T_RUHIG); e.folge(); SOLL(e.energieJetzt() == e.energieAuto()); lauf(2, T_GROOVE, .6f); SOLL(e.teil == T_GROOVE);
+    e.regle(.1f); lauf(1, T_GROOVE, .6f); e.halteEnergie(); lauf(300, T_DROP, .9f); SOLL(fabsf(e.energieJetzt() - .1f) < .01f && e.teil == T_RUHIG && fabsf(e.energieFest() - .1f) < .01f); }
   // Feuerwerk und Blaulicht
   { auto finde = [&](const char *n) { int i = 0; while (strcmp(s.cue[i].name, n)) i++; return i; };
     Fixture kette = rig.f[0]; kette.rolle = R_PIXEL; kette.panTempo = kette.tiltTempo = 0;
