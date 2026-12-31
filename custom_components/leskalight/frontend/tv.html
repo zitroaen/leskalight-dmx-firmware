@@ -49,10 +49,10 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 @-webkit-keyframes glanz{from{background-position:100% 0;letter-spacing:.01em}to{background-position:0 0;letter-spacing:.045em}}
 @keyframes glanz{from{background-position:100% 0;letter-spacing:.01em}to{background-position:0 0;letter-spacing:.045em}}
 /* Uhr: klein auf Hoehe von Titel und Interpret, gross als eigene Anzeige, riesig um Mitternacht */
-#ecke{position:absolute;right:5vw;bottom:18.7vh;text-align:right;opacity:0;-webkit-transition:opacity 1s,bottom .9s ease-in-out;transition:opacity 1s,bottom .9s ease-in-out;text-shadow:0 .3vh 1.5vh #000}
+#ecke{position:absolute;right:5vw;bottom:calc(5vw - 1.2vh);text-align:right;opacity:0;-webkit-transition:opacity 1s;transition:opacity 1s;text-shadow:0 .3vh 1.5vh #000}
 #ecke.an{opacity:1}
 #ecke b{display:block;font-family:Uhr,sans-serif;font-weight:300;font-size:8vh;line-height:.95}#ecke i{display:block;font-style:normal;font-size:3.4vh;line-height:1.4;color:#c6cad8}
-.mituhr #zeilen{bottom:31vh}
+.mituhr #zeilen{bottom:calc(5vw + 14vh)}
 #uhr{position:absolute;left:0;top:0;right:0;bottom:0;text-align:center;font-family:Uhr,sans-serif;font-weight:300;opacity:0;-webkit-transform:scale(.72);transform:scale(.72);-webkit-transition:opacity .7s ease-in,-webkit-transform .1s linear .7s;transition:opacity .7s ease-in,transform .1s linear .7s}
 #uhr.an{opacity:1;-webkit-transform:none;transform:none;-webkit-transition:opacity 1.6s ease-out,-webkit-transform 2.6s cubic-bezier(.16,.84,.3,1);transition:opacity 1.6s ease-out,transform 2.6s cubic-bezier(.16,.84,.3,1)}
 #uhr>div{position:absolute;left:0;right:0;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
@@ -60,7 +60,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 .riesig #uz{font-size:22.5vw}
 #uz span{display:inline-block;width:.575em;text-align:center}#uz span.p{width:.25em;opacity:.6}#uz .s{display:none}.riesig #uz .s{display:inline-block}
 #ud{font-size:5.2vh;line-height:1.3;margin-top:1.5vh;color:#dfe3f0;text-shadow:0 .3vh 2vh #000}.riesig #ud{font-size:7vh}
-#ug{position:absolute;left:0;right:0;bottom:100%;font-size:7vh;line-height:1.2;opacity:0;text-shadow:0 .3vh 2vh #000;-webkit-transition:opacity 2s;transition:opacity 2s;display:none}.riesig #ug{display:block}#ug.an{opacity:1}
+#ug{position:absolute;left:0;right:0;bottom:100%;font-size:7vh;line-height:1.2;opacity:0;text-shadow:0 .3vh 2vh #000;-webkit-transition:opacity 2s;transition:opacity 2s;display:none}.riesig #ug{display:block}#ug.an{opacity:1}#ug.lang{font-size:5.4vh}
 .schlag #uz{-webkit-animation:schlag 3s ease-out;animation:schlag 3s ease-out}
 @-webkit-keyframes schlag{0%{-webkit-transform:scale(1.07);transform:scale(1.07);color:#fff}100%{-webkit-transform:none;transform:none}}
 @keyframes schlag{0%{-webkit-transform:scale(1.07);transform:scale(1.07);color:#fff}100%{-webkit-transform:none;transform:none}}
@@ -76,7 +76,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 @-webkit-keyframes z3{from{opacity:0;-webkit-transform:translateY(6vh);transform:translateY(6vh)}to{-webkit-transform:none;transform:none}}
 @keyframes z3{from{opacity:0;-webkit-transform:translateY(6vh);transform:translateY(6vh)}to{-webkit-transform:none;transform:none}}
 /* Titel klein unten */
-#klein{position:absolute;left:3vw;bottom:4vh;height:11vh;max-width:70vw;opacity:0;-webkit-transition:opacity .8s;transition:opacity .8s}
+#klein{position:absolute;left:5vw;bottom:5vw;height:11vh;max-width:55vw;opacity:0;-webkit-transition:opacity .8s;transition:opacity .8s}
 #klein.an{opacity:1}
 #klein img{float:left;width:11vh;height:11vh;object-fit:cover;border-radius:.8vh;margin-right:1.6vw;background:#15161d}
 #klein b{display:block;font-size:3.8vh;line-height:1.25;padding-top:1vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .2vh 1vh #000}
@@ -202,22 +202,28 @@ function lies(jetzt){
   return{m:m,art:art,visual:v,karaoke:karaoke,ende:ende,uhr:uhrJetzt}}
 // ---------- Uhr ----------
 var TAGE=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],MONATE=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],TAG=86400000;
-var VOR=12000,NACH=11000,DANACH=180000;                      // Probe: 12 s vor bis 11 s nach Mitternacht. Echt bleibt sie drei Minuten stehen
-var probeU=null,uhrAb=-1e9,sprung=0,uhrArt='',uhrWeg=0,uhrSek=-1;
+var VOR=12000,NACH=11000,DANACH=180000;                      // Probe: 12 s vor bis 11 s nach dem Zeitpunkt. Echt bleibt sie drei Minuten stehen
+var ziel=0,probeU=null,uhrAb=-1e9,sprung=0,uhrArt='',uhrWeg=0,uhrSek=-1;
 function zwei(n){return(n<10?'0':'')+n}
+// Der eingestellte Zeitpunkt in Ortszeit. Ohne Datum gilt er jeden Tag
+function zeitpunkt(S,t){
+  var q=(S.moment_zeit||'00:00').split(':'),e=(q[0]*60+ +q[1])*60000,p=S.moment_datum?S.moment_datum.split('-'):null;
+  if(p)ziel=Date.UTC(+p[0],p[1]-1,+p[2])+e;
+  else if(uhr()-uhrAb>=VOR+NACH){ziel=Math.floor(t/TAG)*TAG+e;if(ziel-TAG+DANACH>t)ziel-=TAG;else if(ziel+DANACH<=t)ziel+=TAG}
+  return ziel}
 // Liefert '', 'gross' oder 'riesig' und schreibt Zeit und Datum
 function uhrzeit(jetzt){
   if(!d||versatz===null||d.wall===undefined)return'';
-  var S=d.set,t=jetzt+versatz+d.wall,im=t%TAG,art=S.inhalt==='uhr'?'gross':'';
-  if(probeU===null)probeU=d.probe_uhr||0;if((d.probe_uhr||0)!==probeU){probeU=d.probe_uhr||0;uhrAb=jetzt;sprung=TAG-im-VOR}
-  if(jetzt-uhrAb<VOR+NACH){t+=sprung;art='riesig'}
-  else if(S.mitternacht&&(im>=TAG-S.mitternacht*60000||im<DANACH))art='riesig';
+  var S=d.set,t=jetzt+versatz+d.wall,rest=t-zeitpunkt(S,t),art=S.inhalt==='uhr'?'gross':'';
+  if(probeU===null)probeU=d.probe_uhr||0;if((d.probe_uhr||0)!==probeU){probeU=d.probe_uhr||0;uhrAb=jetzt;sprung=-rest-VOR}
+  if(jetzt-uhrAb<VOR+NACH){t+=sprung;art='riesig';rest=t-ziel}
+  else if(S.mitternacht&&rest>=-S.mitternacht*60000&&rest<DANACH)art='riesig';
   var sek=Math.floor(t/1000);if(sek!==uhrSek){
     var o=new Date(sek*1000),z=zwei(o.getUTCHours())+zwei(o.getUTCMinutes())+zwei(o.getUTCSeconds()),q=$('uz').children,n=0,i,datum=TAGE[o.getUTCDay()]+', '+o.getUTCDate()+'. '+MONATE[o.getUTCMonth()];
     for(i=0;i<q.length;i++)if(!/p/.test(q[i].className))txt(q[i],z.charAt(n++));
     txt($('ud'),datum+' '+o.getUTCFullYear());txt($('eu'),z.substr(0,2)+':'+z.substr(2,2));txt($('ed'),datum);
-    var neujahr=o.getUTCMonth()===0&&o.getUTCDate()===1;if(neujahr)txt($('ug'),'Ein frohes neues Jahr');an($('ug'),neujahr&&art==='riesig');
-    if(sek===uhrSek+1&&sek%86400===0&&art==='riesig'){var U=$('uhr');U.classList.add('schlag');setTimeout(function(){U.classList.remove('schlag')},3100)}
+    var G=$('ug');if(rest>=0&&S.moment_text){txt(G,S.moment_text);if(S.moment_text.length>40)G.classList.add('lang');else G.classList.remove('lang')}an(G,rest>=0&&!!S.moment_text&&art==='riesig');
+    if(sek===uhrSek+1&&sek*1000===ziel&&art==='riesig'){var U=$('uhr');U.classList.add('schlag');setTimeout(function(){U.classList.remove('schlag')},3100)}
     uhrSek=sek}
   return art}
 // Groesse nur wechseln, waehrend die Uhr unsichtbar ist
@@ -226,8 +232,6 @@ function zeigeUhr(art,jetzt){
   if(will!==uhrArt){if(U._an){an(U,false);uhrWeg=jetzt}else if(jetzt-uhrWeg>800){uhrArt=will;if(will==='riesig')U.classList.add('riesig');else U.classList.remove('riesig');void U.offsetWidth}}
   else if(will)an(U,true);
   an($('ecke'),!!(d&&d.set.uhr&&!art))}
-// Das Datum steht auf der Zeile des Interpreten, beim grossen Cover auf dessen Unterkante
-function ort(l){var U=$('unter'),h=window.innerHeight,u=l.art==='visual'||l.art==='aus'?4.6:l.art==='karaoke'?(h-U.offsetTop-U.offsetHeight)/h*100:18.7,E=$('ecke');u=u.toFixed(1)+'vh';if(E._o!==u)E._o=E.style.bottom=u}
 function stelle(m,jetzt){return m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0}
 // Was nach der letzten Zeile kommt: erst wird der Text leise, dann erscheint der Schriftzug, danach das grosse Cover
 var AUF=1100,ZU=1400,probe=null,probeAb=-1e9;
@@ -248,7 +252,7 @@ function schwarz(jetzt){var b=!!(d&&d.blackout);if(d&&aus===null)aus=b?-1e9:0;if
 function zeige(l,jetzt){
   var m=l.m;var singt=l.art==='karaoke',k=(l.art==='cover'||singt?'lage an':'lage')+(l.visual==='kreis'?' rund':'')+(singt?' sing':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;var kt=(singt?'lage an':'lage')+(l.ende?' still':'')+(d&&d.set.uhr?' mituhr':'');if($('text')._k!==kt)$('text')._k=$('text').className=kt;
   if(l.ende==='schrift'&&!$('schluss')._an){var gr=d.set.schluss_gross||'';txt($('s1'),d.set.schluss_klein);txt($('s2'),gr);$('s2').className=gr.length>26?'lang':gr.length>15?'mittel':''}
-  an($('schluss'),l.ende==='schrift');an($('dunkel'),schwarz(jetzt));zeigeUhr(l.uhr,jetzt);if(!l.uhr)ort(l);
+  an($('schluss'),l.ende==='schrift');an($('dunkel'),schwarz(jetzt));zeigeUhr(l.uhr,jetzt);
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
   an($('klein'),!!(m&&m.title)&&(l.art==='visual'||l.uhr==='gross')&&jetzt-titelUm<12000);
   if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('st'),m.title);txt($('sa'),m.artist);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),(d&&d.set.inhalt==='karaoke'&&!l.karaoke?'Für dieses Lied gibt es keinen Songtext. ':'')+(m.next?'Danach: '+m.next:''))}
