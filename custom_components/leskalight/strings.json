@@ -15,12 +15,15 @@
       }
     },
     "error": {
-      "cannot_connect": "No LeskaLight version 0.4 or later answers at this address"
+      "cannot_connect": "No LeskaLight answers at this address. Is it powered and on Wi-Fi?",
+      "old_firmware": "This LeskaLight runs an old firmware. Briefly connect pin 14 to GND, wait two minutes and try again"
     },
     "abort": {
       "already_configured": "Already set up",
-      "cannot_connect": "Cannot connect"
-    }
+      "cannot_connect": "Cannot connect",
+      "old_firmware": "This LeskaLight runs an old firmware. Briefly connect pin 14 to GND, wait two minutes and try again"
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
@@ -114,6 +117,9 @@
       },
       "smoke": {
         "name": "Fog"
+      },
+      "firmware_reinstall": {
+        "name": "Reinstall firmware"
       }
     },
     "number": {
@@ -157,6 +163,11 @@
       },
       "track": {
         "name": "Track"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
       }
     }
   },

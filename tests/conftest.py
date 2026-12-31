@@ -1,6 +1,8 @@
 """Nachgebautes Gerät: HTTP und UDP wie in der Firmware."""
 
 import asyncio
+import hashlib
+import hmac
 import json
 import re
 import time
@@ -26,6 +28,7 @@ class GeraetAttrappe(asyncio.DatagramProtocol):
         self.pakete: list[tuple[float, dict]] = []
         self.versatz = -time.monotonic() * 1000 + 5_000
         self.set = {"energy": "auto", "source": "auto", "change": 32, "strobe": True, "palette": "", "lead": 40, "master": 1.0, "fog": False, "show": "Party"}
+        self.build, self.wunsch, self.schluessel, self.angebot = 4, False, "", None
         self.modus, self.blackout, self.cue, self.titel = "auto", False, "Welle", ""
 
     def ms(self) -> float:
@@ -45,7 +48,7 @@ class GeraetAttrappe(asyncio.DatagramProtocol):
     def live(self) -> dict:
         return {
             "mode": self.modus, "blackout": self.blackout, "set": self.set, "beat": 1.0, "bpm": 124.0, "src": "tempo", "maBeat": False, "ma": False,
-            "title": self.titel, "artist": "", "locked": False, "sure": 0, "mic": False, "music": False, "level": 0, "volts": 0, "loud": 0,
+            "title": self.titel, "fwWish": self.wunsch, "artist": "", "locked": False, "sure": 0, "mic": False, "music": False, "level": 0, "volts": 0, "loud": 0,
             "cue": self.cue, "part": "groove", "energy": 0.5, "pal": "Ozean", "album": False,
             "out": [[f["id"], 0.5, 1, 0, 0, 0, 0, 0, 0, 0] for f in self.rig["fixtures"]],
         }
@@ -56,7 +59,7 @@ class GeraetAttrappe(asyncio.DatagramProtocol):
             s = self.shows[self.set["show"]]
             return web.json_response({
                 "live": self.live, "rig": lambda: self.rig,
-                "status": lambda: {"id": "AA:BB:CC:DD:EE:FF", "version": "0.4.1", "ip": "127.0.0.1"},
+                "status": lambda: {"id": "AA:BB:CC:DD:EE:FF", "version": f"0.5.{self.build}", "build": self.build, "paired": bool(self.schluessel), "trial": False, "ip": "127.0.0.1"},
                 "show/file": lambda: self.shows[req.query.get("name", "Party")],
                 "show": lambda: {
                     "shows": list(self.shows), "name": s["name"], "cues": list(s["cues"]), "palettes": [{"name": k, "colors": v} for k, v in s["palettes"].items()],
@@ -64,7 +67,22 @@ class GeraetAttrappe(asyncio.DatagramProtocol):
                 },
             }[pfad]())
         assert req.headers["X-LeskaLight"]
+        if pfad == "firmware":
+            datei, k = await req.read(), req.headers
+            summe = hashlib.sha256(datei).hexdigest()
+            if k["X-SHA256"] != summe or k["X-Auth"] != hmac.new(self.schluessel.encode(), f"{summe}:{len(datei)}".encode(), "sha256").hexdigest():
+                return web.json_response({"error": "Schluessel passt nicht"}, status=400)
+            self.build, self.wunsch = 9, False
+            return web.json_response({})
         d = await req.json()
+        if pfad == "pair":
+            if self.schluessel and not self.wunsch:
+                return web.json_response({"error": "Schon gekoppelt. Pin 14"}, status=403)
+            self.schluessel = "cd" * 32
+            return web.json_response({"key": self.schluessel})
+        if pfad == "update/offer":
+            self.angebot = d
+            return web.json_response({})
         if pfad == "show":
             for c in d["cues"].values():
                 for r in c:
@@ -101,7 +119,7 @@ def _eigene_integration(enable_custom_integrations):
 @pytest.fixture
 async def geraet(socket_enabled, monkeypatch):
     g = GeraetAttrappe()
-    app = web.Application()
+    app = web.Application(client_max_size=5_000_000)
     app.router.add_route("*", "/api/{pfad:.*}", g.bearbeite)
     server = TestServer(app, host="127.0.0.1")
     await server.start_server()

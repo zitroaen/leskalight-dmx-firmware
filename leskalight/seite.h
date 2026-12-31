@@ -86,13 +86,14 @@ details summary::before{content:'›';font-size:1.4rem;margin-right:.6rem;transi
 const $=s=>document.querySelector(s);
 function h(tag,a,...kinder){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='value'||k==='checked'||k==='disabled'||k==='selected')e[k]=v;else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v)}e.append(...kinder.flat(9).filter(x=>x!=null&&x!==false));return e}
 const kopie=o=>JSON.parse(JSON.stringify(o));
-const FKT={pan:'Pan (drehen)',pan_fine:'Pan fein',tilt:'Tilt (neigen)',tilt_fine:'Tilt fein',speed:'Motor-Tempo (fester Wert)',dimmer:'Dimmer',strobe:'Strobe',red:'Rot',green:'Grün',blue:'Blau',white:'Weiß',amber:'Amber',uv:'UV',rotation:'Rotation (Motor)',fog:'Nebel',fixed:'Fester Wert'};
+const FKT={pan:'Pan (drehen)',pan_fine:'Pan fein',tilt:'Tilt (neigen)',tilt_fine:'Tilt fein',speed:'Motor-Tempo (fester Wert)',dimmer:'Dimmer',strobe:'Strobe',red:'Rot',green:'Grün',blue:'Blau',white:'Weiß',amber:'Amber',uv:'UV',rotation:'Rotation (Motor)',fog:'Nebel',effect:'Eingebauter Effekt',effect_speed:'Effekt-Tempo',sparkle:'Funkeln',fixed:'Fester Wert'};
 const ROLLE={mover:'Mover (bewegter Kopf)',wash:'Wash (Flächenlicht)',strobe:'Strobe',effect:'Effekt',pixel:'Pixel (LED-Streifen)',fog:'Nebel'};
 const ch=s=>s.split(' ').map(f=>({f}));
 const VORLAGEN=[['RGB, 3 Kanäle','wash','red green blue'],['RGBW, 4 Kanäle','wash','red green blue white'],['Dimmer + RGB, 4 Kanäle','wash','dimmer red green blue'],['RGBWA + UV, 6 Kanäle','wash','red green blue white amber uv'],['Nur Dimmer, 1 Kanal','wash','dimmer'],['Moving Head, 11 Kanäle','mover','pan pan_fine tilt tilt_fine speed dimmer strobe red green blue white'],['WLED-Streifen (über WLAN)','pixel',null],['Nebelmaschine, 1 Kanal','fog','fog']];
 const FARBEN=[['Weiß',1,1,1],['Rot',1,0,0],['Orange',1,.35,0],['Amber',1,.5,0],['Gelb',1,.85,0],['Grün',0,1,0],['Cyan',0,1,1],['Blau',0,0,1],['Violett',.45,0,1],['Magenta',1,0,.7]];
 let rig=null,st=null,show=null,seite='show',teil='patch',wahl=new Set();
-const LEER={dim:0,r:0,g:0,b:0,uv:0,strobe:0,rot:0,pan:0,tilt:0};
+const EFFEKT={none:'Ohne',run_up:'Lauflicht hoch',run_down:'Lauflicht runter',meteor:'Meteor',fire:'Feuer',rainbow:'Regenbogen',vu:'Pegel',vu_rainbow:'Pegel bunt'};
+const LEER={fx:'none',fxSec:2,sparkle:0,dim:0,r:0,g:0,b:0,uv:0,strobe:0,rot:0,pan:0,tilt:0};
 const TEILE={silence:'Pause',calm:'Ruhig',groove:'Groove',build:'Aufbau',drop:'Drop'};
 
 const typ=f=>rig.types.find(t=>t.id===f.type);
@@ -127,7 +128,7 @@ function stelle(d){Object.assign(st.set,d);sende({set:d});frisch()}
 function modus(m){st.mode=m;if(m==='off')st.out.forEach(x=>Object.assign(x,LEER));sende({mode:m});frisch()}
 
 // Zustand laufend holen. Eigene Eingaben haben Vorrang, bis sie angekommen sind.
-const alsZustand=a=>({id:a[0],dim:a[1],r:a[2],g:a[3],b:a[4],uv:a[5],strobe:a[6],rot:a[7],pan:a[8],tilt:a[9]});
+const alsZustand=a=>({id:a[0],dim:a[1],r:a[2],g:a[3],b:a[4],uv:a[5],strobe:a[6],rot:a[7],pan:a[8],tilt:a[9],fx:a[10]||'none',fxSec:a[11]||2,sparkle:a[12]||0});
 async function hole(){
   const t0=Date.now(),l=await api('live');if(show&&l.set.show!==show.name){show=await api('show');setTimeout(zeige)}if(zuletzt>t0||laeuft||offen.length)return;
   l.out=l.out.map(alsZustand);l.um=performance.now();st=l}
@@ -232,6 +233,9 @@ function handSeite(){
     const hex='#'+[z.r,z.g,z.b].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
     rechts.push(karte('Licht',reg('Dimmer','dim'),aus.some(farbig)&&h('div',{class:'farben'},FARBEN.map(([n,r,g,b])=>h('button',{'aria-label':n,title:n,style:`background:rgb(${r*255},${g*255},${b*255})`,onclick:()=>farbe(r,g,b)})),
       h('input',{type:'color','aria-label':'Eigene Farbe',value:hex,oninput:e=>{const v=e.target.value;farbe(...[1,3,5].map(i=>parseInt(v.substr(i,2),16)/255))}})),hat('uv')&&reg('UV','uv'),hat('strobe')&&reg('Strobe','strobe'),hat('rotation')&&reg('Rotation','rot')));
+    if(hat('effect')){const f=aus.find(f=>kann(f,'effect')),geht=['none',...kanaele(f).flatMap(c=>Object.keys(c.effects||{}))];
+      rechts.push(karte('Effekt der Lampe',h('div',{class:'chips'},Object.keys(EFFEKT).filter(k=>geht.includes(k)).map(k=>h('button',{class:'chip','aria-pressed':String(z.fx===k),onclick:()=>{const w={fx:k};if(k!=='none'&&!lage(aus[0].id).dim)Object.assign(w,{dim:1,r:1,g:1,b:1});setze(w);zeige()}},EFFEKT[k]))),
+        z.fx!=='none'&&z.fx!=='fire'&&!z.fx.startsWith('vu')&&schieber('Dauer eines Durchlaufs',.3,10,.1,z.fxSec,v=>(+v).toFixed(1).replace('.',',')+' s',v=>setze({fxSec:v})),hat('sparkle')&&reg('Funkeln','sparkle')))}
     if(hat('pan')||hat('tilt')){
       const PX=180,TX=85,p=h('i'),pad=h('div',{id:'pad','aria-hidden':'true'},p),setzeLage=(pan,tilt)=>{setze({pan,tilt});R.pan.setze(pan);R.tilt.setze(tilt);punkt()};
       punkt=()=>{const l=lage(aus[0].id),q=(x,m)=>Math.max(0,Math.min(100,50+x/m*50));p.style.left=q(l.pan,PX)+'%';p.style.top=q(-l.tilt,TX)+'%'};
@@ -318,8 +322,8 @@ function typBearbeiten(orig,neu){
     box.replaceChildren(...[...t.modes.map((m,mi)=>h('section',{},h('h3',{},'Modus '+(mi+1)+', '+m.channels.length+' Kanäle'),
       feld('Name des Modus',h('input',{value:m.name||'',maxlength:30,placeholder:'wie am Gerät',oninput:e=>{m.name=e.target.value}})),
       h('div',{class:'ch kopfz'},h('span',{},'Nr.'),h('span',{},'Funktion'),h('span',{},'Aus'),h('span',{},'Von'),h('span',{},'Bis')),
-      m.channels.map((c,i)=>{const fest=c.f==='fixed'||c.f==='speed',lagek=/^(pan|tilt)/.test(c.f);return h('div',{class:'ch'},h('span',{},i+1),
-        h('select',{'aria-label':'Funktion Kanal '+(i+1),onchange:e=>{m.channels[i]={f:e.target.value};mal()}},Object.entries(FKT).map(([k,v])=>h('option',{value:k,selected:k===c.f},v))),
+      m.channels.map((c,i)=>{const fest=c.f==='fixed'||c.f==='speed'||c.f==='effect'||c.leds,lagek=/^(pan|tilt)/.test(c.f);return h('div',{class:'ch'},h('span',{},i+1),
+        h('select',{'aria-label':'Funktion Kanal '+(i+1),onchange:e=>{m.channels[i]={f:e.target.value};mal()}},Object.entries(FKT).filter(([k])=>k!=='effect'||c.f===k).map(([k,v])=>h('option',{value:k,selected:k===c.f},v))),
         lagek?h('span'):byte(c,'off',0,'Kanal '+(i+1)+' Wert bei Aus'),fest||lagek?h('span'):byte(c,'min',0,'Kanal '+(i+1)+' von'),fest||lagek?h('span'):byte(c,'max',255,'Kanal '+(i+1)+' bis'),
         h('button',{type:'button',class:'klein weg',disabled:m.channels.length<2,'aria-label':'Kanal '+(i+1)+' löschen',onclick:()=>{m.channels.splice(i,1);mal()}},'×'))}),
       h('div',{class:'reihe'},h('button',{type:'button',class:'klein',disabled:m.channels.length>=32,onclick:()=>{m.channels.push({f:'fixed'});mal()}},'Kanal anhängen'),
@@ -336,7 +340,7 @@ function typBearbeiten(orig,neu){
 // ---------- Geraet ----------
 function geraet(){const dl=h('dl'),k=karte('Gerät',dl);
   const lade=async()=>{if(!dl.isConnected&&dl.childNodes.length)return;try{const s=await api('status'),m=Math.floor(s.uptime/60);
-    dl.replaceChildren(...[['Version',s.version],['Update',s.update],s.updateReady&&['Installieren','Pin 14 kurz mit GND verbinden'],['WLAN',s.wifi?s.wifi+', '+s.rssi+' dBm':'nicht verbunden'],['IP-Adresse',s.ip],['Mikrofon',st.mic?'gefunden, '+(st.music?'hört Musik':'keine Musik erkannt'):'nicht gefunden (Ruhespannung '+st.volts.toFixed(2).replace('.',',')+' V)'],['Läuft seit',m<60?m+' Minuten':Math.floor(m/60)+' Stunden '+m%60+' Minuten'],['DMX-Pakete',s.packets.toLocaleString('de')]].filter(Boolean).flatMap(([a,b])=>[h('dt',{},a),h('dd',{},b)]))}catch(e){}setTimeout(lade,3000)};lade();return k}
+    dl.replaceChildren(...[['Version',s.version],['Update',s.update],s.updateReady&&['Installieren','In Home Assistant auf Installieren tippen oder Pin 14 kurz mit GND verbinden'],['WLAN',s.wifi?s.wifi+', '+s.rssi+' dBm':'nicht verbunden'],['IP-Adresse',s.ip],['Mikrofon',st.mic?'gefunden, '+(st.music?'hört Musik':'keine Musik erkannt'):'nicht gefunden (Ruhespannung '+st.volts.toFixed(2).replace('.',',')+' V)'],['Läuft seit',m<60?m+' Minuten':Math.floor(m/60)+' Stunden '+m%60+' Minuten'],['DMX-Pakete',s.packets.toLocaleString('de')]].filter(Boolean).flatMap(([a,b])=>[h('dt',{},a),h('dd',{},b)]))}catch(e){}setTimeout(lade,3000)};lade();return k}
 const SETUP={patch,types,geraet};
 const setupSeite=()=>h('div',{style:'display:grid;gap:.8rem;max-width:46rem;margin:0 auto'},seg('Setup',[['patch','Patch'],['types','Fixture Types'],['geraet','Gerät']],()=>teil,w=>{teil=w;zeige()}),SETUP[teil]());
 

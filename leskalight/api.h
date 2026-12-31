@@ -10,9 +10,20 @@ const char *const RIG_DATEI = "/rig.json", *const RIG_NEU = "/rig.neu", *const W
 bool speicherDa = false;
 uint32_t wahlSpeichernUm = 0;     // Einstellungen erst sichern, wenn drei Sekunden nichts mehr geaendert wurde
 
+// Ganze Datei auf einmal lesen. readString() liest einzeln und wartet am Ende eine Sekunde auf weitere Zeichen.
+String liesDatei(const String &pfad) {
+  if (!speicherDa || !LittleFS.exists(pfad)) return "";
+  File f = LittleFS.open(pfad);
+  size_t n = f ? f.size() : 0;
+  if (!n || n > 32000) return "";
+  char *b = (char *)malloc(n + 1);
+  if (!b) return "";
+  n = f.read((uint8_t *)b, n); b[n] = 0;
+  String s(b); free(b);
+  return s;
+}
 String rigText() {
-  File f = speicherDa ? LittleFS.open(RIG_DATEI) : File();
-  String s = f ? f.readString() : String();
+  String s = liesDatei(RIG_DATEI);
   return s.length() ? s : String(STANDARD_RIG);
 }
 
@@ -112,49 +123,50 @@ String showName(const String &text) {
   JsonDocument nur, d; nur["name"] = true;
   return deserializeJson(d, text, DeserializationOption::Filter(nur)) ? String() : String(d["name"] | "");
 }
-// Datei zu einem Namen, sonst ein freier Platz (neu = true) oder leer
-String showDatei(const String &name, bool neu) {
-  String frei;
-  for (int i = 0; i < 5; i++) {
-    String p = String(SHOWS) + "/" + i + ".json"; File f = LittleFS.exists(p) ? LittleFS.open(p) : File();
-    if (!f) { if (!frei.length()) frei = p; continue; }
-    if (showName(f.readString()) == name) return p;
-  }
-  return neu ? frei : String();
+const int SHOW_PLAETZE = 5;
+String showNamen[SHOW_PLAETZE];   // Namen der gespeicherten Shows, beim Start einmal gelesen
+String showPfad(int i) { return String(SHOWS) + "/" + i + ".json"; }
+void liesShowNamen() { for (int i = 0; i < SHOW_PLAETZE; i++) { String t = liesDatei(showPfad(i)); showNamen[i] = t.length() ? showName(t) : String(); } }
+// Platz zu einem Namen, sonst ein freier (neu = true) oder -1
+int showPlatz(const String &name, bool neu) {
+  for (int i = 0; i < SHOW_PLAETZE; i++) if (name.length() && showNamen[i] == name) return i;
+  if (neu) for (int i = 0; i < SHOW_PLAETZE; i++) if (!showNamen[i].length()) return i;
+  return -1;
 }
 String waehleShow(const String &name) {
   if (name == "Party") return ladeShow(STANDARD_SHOW);
-  String p = speicherDa ? showDatei(name, false) : String();
-  if (!p.length()) return "Diese Show gibt es nicht";
-  File f = LittleFS.open(p); return ladeShow(f.readString());
+  int p = showPlatz(name, false);
+  return p < 0 ? String("Diese Show gibt es nicht") : ladeShow(liesDatei(showPfad(p)));
 }
 String speichereShow(const String &text) {
   if (!speicherDa || text.length() > 20000) return "Die Show ist zu gross";
   String name = showName(text);
   if (!name.length() || name.length() > 31 || name == "Party") return "Die Show braucht einen eigenen Namen, hoechstens 31 Zeichen";
-  String p = showDatei(name, true);
-  if (!p.length()) return "Hoechstens fuenf eigene Shows, loesche erst eine";
+  int p = showPlatz(name, true);
+  if (p < 0) return "Hoechstens fuenf eigene Shows, loesche erst eine";
   String m = ladeShow(text);
   if (m.length()) return m;
   LittleFS.mkdir(SHOWS);
   File f = LittleFS.open("/show.neu", "w"); bool gut = f && f.print(text) == text.length(); f.close();
   wahlSpeichernUm = millis() + 3000;
-  return gut && LittleFS.rename("/show.neu", p) ? "" : "Speichern hat nicht geklappt";
+  if (!gut || !LittleFS.rename("/show.neu", showPfad(p))) return "Speichern hat nicht geklappt";
+  showNamen[p] = name;
+  return "";
 }
 String loescheShow(const String &text) {
-  String name = showName(text), p = showDatei(name, false);
-  if (!p.length()) return "Diese Show gibt es nicht";
+  String name = showName(text); int p = showPlatz(name, false);
+  if (p < 0) return "Diese Show gibt es nicht";
   if (name == showDaten->name) ladeShow(STANDARD_SHOW);
-  LittleFS.remove(p); wahlSpeichernUm = millis() + 3000;
+  LittleFS.remove(showPfad(p)); showNamen[p] = ""; wahlSpeichernUm = millis() + 3000;
   return "";
 }
 
 void starteShow() {
+  liesShowNamen();
   String m = ladeShow(STANDARD_SHOW);
   if (m.length()) Serial.println("Show: " + m);
-  File f = speicherDa ? LittleFS.open(WAHL_DATEI) : File();
   JsonDocument w;
-  if (f && !deserializeJson(w, f)) {
+  if (!deserializeJson(w, liesDatei(WAHL_DATEI))) {
     const char *n = w["show"] | ""; if (*n && strcmp(n, showDaten->name)) waehleShow(n);
     nimmWahl(w.as<JsonObjectConst>());
     if (w["bpm"].is<float>()) mitOhr([&](Takt &o) { o.setzeTempo(sek(), w["bpm"]); });
@@ -216,7 +228,7 @@ String live(const String &text) {
   return "";
 }
 
-// Alles, was sich laufend aendert. Lampen als Liste [Nr, Dimmer, R, G, B, UV, Strobe, Rotation, Pan, Tilt], damit es klein bleibt.
+// Alles, was sich laufend aendert. Lampen als Liste [Nr, Dimmer, R, G, B, UV, Strobe, Rotation, Pan, Tilt, Effekt, Dauer, Funkeln], damit es klein bleibt.
 void liveNach(JsonObject o) {
   Sperre s;
   double t = sek(), schlag = takt.schlagBei(t); float bpm = takt.bpm();
@@ -236,11 +248,12 @@ void liveNach(JsonObject o) {
     x.add(rig->f[i].id);
     for (float v : {z.dim, z.r, z.g, z.b, z.uv, z.strobe, z.rot}) x.add(rund(v));
     x.add(lroundf(z.pan)); x.add(lroundf(z.tilt));
+    if (rig->f[i].hat(F_EFFECT)) { x.add(EFFEKT_NAME[z.fx]); x.add(rund(z.fxSek)); x.add(rund(z.funkeln)); }
   }
 }
 void showNach(JsonObject o) {
   JsonArray l = o["shows"].to<JsonArray>(); l.add("Party");
-  if (speicherDa) for (int i = 0; i < 5; i++) { String p = String(SHOWS) + "/" + i + ".json"; if (LittleFS.exists(p)) { File f = LittleFS.open(p); l.add(showName(f.readString())); } }
+  for (const String &n : showNamen) if (n.length()) l.add(n);
   o["name"] = (const char *)showDaten->name;
   for (int i = 0; i < showDaten->woerter; i++) { JsonArray w = o["words"].add<JsonArray>(); w.add((const char *)showDaten->wort[i].wort); w.add((const char *)showDaten->cue[showDaten->wort[i].cue].name); w.add(showDaten->wort[i].schlaege); }
   for (int c = 0; c < showDaten->cues; c++) o["cues"].add((const char *)showDaten->cue[c].name);

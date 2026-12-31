@@ -41,7 +41,7 @@ jobs:
 
       - name: Version setzen
         run: |
-          VERSION="0.4.${{ github.run_number }}"
+          VERSION="0.5.${{ github.run_number }}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           printf '#pragma once\n#define FW_BUILD %s\n#define FW_VERSION "%s"\n' "${{ github.run_number }}" "$VERSION" > leskalight/version.h
 
@@ -57,6 +57,7 @@ jobs:
             --arg s "$(sha256sum out/leskalight-lolin32.bin | cut -d' ' -f1)" \
             '{version:$v, build:$b, sha256:$s}' > out/lolin32.json
           jq --arg v "$VERSION" '.version=$v' custom_components/leskalight/manifest.json > m.json && mv m.json custom_components/leskalight/manifest.json
+          mkdir -p custom_components/leskalight/firmware && cp out/leskalight-lolin32.bin out/lolin32.json custom_components/leskalight/firmware/
           (cd custom_components/leskalight && zip -r ../../out/leskalight-homeassistant.zip . -x '*__pycache__*')
           cat out/lolin32.json; ls -l out
 

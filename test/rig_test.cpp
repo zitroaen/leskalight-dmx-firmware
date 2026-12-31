@@ -10,7 +10,7 @@ std::string ersetze(std::string t, const std::string &a, const std::string &b) {
 
 int main() {
   const std::string s = STANDARD_RIG;
-  SOLL(lies(s)); SOLL(rig.anzahl == 5);
+  SOLL(lies(s)); SOLL(rig.anzahl == 7);
   uint8_t d[513];
 
   // Kopf 1: rot, halbe Helligkeit, nach vorne, senkrecht
@@ -36,6 +36,19 @@ int main() {
   e = Zustand(); e.uv = 1; e.dim = 0.5f; e.strobe = 0.001f; e.rot = 0.001f; rechne(rig.f[4], e, d);
   const uint8_t dome2[9] = {0, 0, 0, 0, 0, 128, 10, 128, 0}; SOLL(!memcmp(d + 157, dome2, 9));
   e.strobe = e.rot = 5; rechne(rig.f[4], e, d); SOLL(d[163] == 255 && d[164] == 255);
+
+  // LeskaLight: dimmt ueber die Farben, Strobe laeuft umgekehrt (kleiner Wert = schneller), nie schneller als vier Blitze je Sekunde
+  Zustand k; k.r = 1; k.g = 0.5f; k.dim = 0.5f; k.rot = 1; rechne(rig.f[5], k, d);
+  const uint8_t leska[8] = {128, 64, 0, 0, 0, 0, 0, 0}; SOLL(!memcmp(d + 17, leska, 8));
+  k.strobe = 1; rechne(rig.f[6], k, d); SOLL(d[36] == 125);
+  k = Zustand(); k.b = 1; k.dim = 1; k.fx = FX_METEOR; k.fxSek = 2.4f; k.funkeln = 0.2f; rechne(rig.f[5], k, d);
+  const uint8_t meteor[8] = {0, 0, 255, 0, 51, 128, 235, 0}; SOLL(!memcmp(d + 17, meteor, 8));     // 120 Schritte zu 20 ms
+  k.fx = FX_RUN_DOWN; k.fxSek = 0.6f; rechne(rig.f[5], k, d); SOLL(d[22] == 0 && d[23] == 245 && d[24] == 213);
+  k.fx = FX_FIRE; rechne(rig.f[5], k, d); SOLL(d[22] == 25 && d[23] == 240 && d[24] == 0);
+  k.dim = 0.2f; rechne(rig.f[5], k, d); SOLL(d[22] == 0 && d[19] == 51);                              // Feuer laesst sich nicht dimmen
+  k.dim = 0; k.fx = FX_RAINBOW; rechne(rig.f[5], k, d); for (int i = 0; i < 8; i++) SOLL(d[17 + i] == 0);  // dunkel ist dunkel
+  rechne(rig.f[0], k, d);                                                                             // andere Lampen kennen keine Effekte
+  SOLL(!lies(ersetze(s, "\"fire\":25", "\"laser\":25"))); SOLL(!lies(ersetze(s, "\"fire\":25", "\"fire\":300"))); SOLL(lies(s));
 
   // Fehlerhafte Dateien
   SOLL(!lies("{}")); SOLL(!lies("[]")); SOLL(!lies("{\"format\":2,\"types\":[],\"fixtures\":[]}"));

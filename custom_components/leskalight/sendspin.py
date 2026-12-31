@@ -7,16 +7,15 @@ import contextlib
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from aiosendspin.client import SendspinClient
-from aiosendspin.models.core import DeviceInfo
-from aiosendspin.models.types import GoodbyeReason, Roles
-from aiosendspin.models.visualizer import ClientHelloVisualizerSpectrum, ClientHelloVisualizerSupport, VisualizerStatePayload
-from aiosendspin.noise.keys import Identity
-from aiosendspin.noise.trust_store import FileClientPairingStore
 
 from .const import SPEKTRUM, VERSION
+
+if TYPE_CHECKING:
+    from aiosendspin.client import SendspinClient
+
+# aiosendspin wird erst beim Benutzen geladen. So lässt sich die Integration auch prüfen, bevor das Paket installiert ist.
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +36,8 @@ class Empfaenger(Protocol):
 
 def neue_identitaet() -> str:
     """Schlüssel, an dem Music Assistant dieses Gerät wiedererkennt."""
+    from aiosendspin.noise.keys import Identity  # noqa: PLC0415
+
     return Identity.generate().private_bytes.hex()
 
 
@@ -44,6 +45,8 @@ class Verbindung:
     """Hält die Verbindung und baut sie nach Fehlern neu auf."""
 
     def __init__(self, session: Any, url: str, name: str, identitaet: str, speicher: Path, empfaenger: Empfaenger) -> None:
+        from aiosendspin.noise.keys import Identity  # noqa: PLC0415
+
         self._session, self._url, self._name = session, url, name
         self._ident = Identity.from_private_bytes(bytes.fromhex(identitaet))
         self._speicher, self._an = speicher, empfaenger
@@ -73,6 +76,12 @@ class Verbindung:
             self._an.zustand(zustand)
 
     async def _baue(self) -> SendspinClient:
+        from aiosendspin.client import SendspinClient  # noqa: PLC0415
+        from aiosendspin.models.core import DeviceInfo  # noqa: PLC0415
+        from aiosendspin.models.visualizer import ClientHelloVisualizerSpectrum, ClientHelloVisualizerSupport, VisualizerStatePayload  # noqa: PLC0415
+        from aiosendspin.noise.trust_store import FileClientPairingStore  # noqa: PLC0415
+        from aiosendspin.models.types import Roles  # noqa: PLC0415
+
         c = SendspinClient(
             self._ident,
             self._name,
@@ -111,6 +120,8 @@ class Verbindung:
 
     async def laufe(self) -> None:
         """Dauerhaft verbinden, bis die Aufgabe abgebrochen wird."""
+        from aiosendspin.models.types import GoodbyeReason  # noqa: PLC0415
+
         warte = 5
         while True:
             zu, ab = asyncio.Event(), []

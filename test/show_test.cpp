@@ -22,7 +22,7 @@ int main() {
   for (int lauf = 0; lauf < 6; lauf++) {
     float bpm = lauf == 0 ? 90 : lauf == 1 ? 165 : 124; Automatik a; a.starte(&s, 77 + lauf);
     a.wahl.energie = lauf == 3 ? E_RUHIG : lauf == 4 ? E_VOLL : E_AUTO; if (lauf == 5) a.wahl.wechsel = 0;
-    std::map<int, int> oft; int wechsel = 0, vorher = -1, dunkel = 0, bilder = 0; float maxP = 0, maxT = 0, vp = 0, vt = 0; double summe = 0;
+    std::map<int, int> oft; double seitWechsel = 0; int wechsel = 0, vorher = -1, dunkel = 0, bilder = 0; float maxP = 0, maxT = 0, vp = 0, vt = 0; double summe = 0;
     int blitze = 0, blitzeMax = 0; float vd = 0; double sekunde = 0;
     for (int i = 0; i < 40 * 600; i++) {
       double t = i / 40., b = t * bpm / 60; int phrase = (int)(b / 64) % 5; Teil q = phrase == 0 ? T_RUHIG : phrase == 3 ? T_AUFBAU : phrase == 4 ? T_DROP : T_GROOVE;
@@ -30,7 +30,7 @@ int main() {
       float e = q == T_RUHIG ? 0.25f : q == T_DROP ? 0.95f : 0.6f;
       a.schritt(b, bpm, q, drop, e, e, e);
       bool neu = a.cue != vorher;
-      if (neu) { wechsel++; oft[a.cue]++; if (vorher >= 0 && !drop) SOLL(b - floor(b / 4) * 4 < 0.1); vorher = a.cue; }
+      if (neu) { wechsel++; seitWechsel = b; oft[a.cue]++; if (vorher >= 0 && !drop) SOLL(b - floor(b / 4) * 4 < 0.1); vorher = a.cue; }
       float hell = 0;
       for (int f = 0; f < rig.anzahl; f++) {
         Zustand z = a.lampe(rig.f[f], f < 4 ? f : 0, f < 4 ? 4 : 1);
@@ -38,7 +38,7 @@ int main() {
         SOLL(fabsf(z.pan) <= 270 && fabsf(z.tilt) <= 85.1f);
         hell = fmaxf(hell, z.dim * fmaxf(z.r, fmaxf(z.g, z.b))); summe += z.dim;
         if (f == 0) {
-          if (i && !neu && b - floor(b / 32) * 32 > 6) { maxP = fmaxf(maxP, fabsf(z.pan - vp) * 40); maxT = fmaxf(maxT, fabsf(z.tilt - vt) * 40); }
+          if (i && !neu && b - seitWechsel > 4.5) { maxP = fmaxf(maxP, fabsf(z.pan - vp) * 40); maxT = fmaxf(maxT, fabsf(z.tilt - vt) * 40); }
           vp = z.pan; vt = z.tilt; if (z.dim > 0.6f && vd < 0.1f) blitze++; vd = z.dim;
         }
       }
@@ -59,6 +59,9 @@ int main() {
   { Automatik e; e.starte(&s, 9); e.wahl.wechsel = 0; double b = 0; auto lauf = [&](double bis) { for (; b < bis; b += 0.05) e.schritt(b, 120, T_GROOVE, false, .5f, .5f, .5f); };
     e.waehleCue(8); lauf(5); SOLL(e.cue == 8); int feuer = s.wort[0].cue; e.wirfEin(feuer, 8); lauf(9); SOLL(e.cue == feuer); lauf(14); SOLL(e.cue == 8);
     e.wahl.wechsel = 32; e.wirfEin(feuer, 4); lauf(16); SOLL(e.cue == feuer); lauf(20); SOLL(e.cue != feuer); }
+  // Von Hand gewaehlter Look bleibt, auch wenn der Musikteil wechselt
+  { Automatik e; e.starte(&s, 9); double b = 0; for (; b < 3; b += .05) e.schritt(b, 120, T_GROOVE, false, .5f, .5f, .5f); e.waehleCue(8);
+    for (; b < 30; b += .05) e.schritt(b, 120, T_RUHIG, false, .5f, .5f, .5f); SOLL(e.cue == 8); for (; b < 60; b += .05) e.schritt(b, 120, T_RUHIG, false, .5f, .5f, .5f); SOLL(e.cue != 8); }
   // Farben vom Album
   { Automatik e; e.starte(&s, 9); Farbe f[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; e.setzeAlbum(true, f); for (int i = 0; i < 4000; i++) e.schritt(i * .05, 120, T_GROOVE, false, .5f, .5f, .5f);
     SOLL(!strcmp(e.farbName(), "Album-Cover")); e.wahl.palette = 1; e.setzeAlbum(false, f); e.wahl.palette = -1; e.palette = 100; e.setzeAlbum(false, f); SOLL(e.palette == 0); }

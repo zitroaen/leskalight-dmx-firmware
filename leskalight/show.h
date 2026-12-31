@@ -28,6 +28,7 @@ struct Recipe {
   Dimmart dimmer = D_STATIC; Regler dStaerke, dGroesse, dTempo, dVersatz, dFluegel;
   Farbart farbe = C_SOLID; uint8_t nFarben = 1, farben[4] = {0, 0, 0, 0}; Regler fTempo;
   Regler rotation, uv;
+  Effekt fx = FX_NONE; Regler fxTempo, funkeln;             // Effekte, die die Lampe selbst kann
 };
 const int MAX_RECIPES = 3, MAX_CUES = 40, MAX_PALETTEN = 16, MAX_AUSWAHL = 16;
 struct Cue { char name[32]; uint8_t n; Recipe r[MAX_RECIPES]; };
@@ -116,15 +117,15 @@ class ShowLeser {
     return true;
   }
   bool recipe(JsonObjectConst r, Recipe &z) {
-    JsonVariantConst m = r["movement"], d = r["dimmer"], c = r["color"];
+    JsonVariantConst m = r["movement"], d = r["dimmer"], c = r["color"], p = r["pixels"];
     if (!wort(r["group"], ROLLEN_NAME, ROLLEN, z.rolle, "Unbekannte Gruppe in ") || !wort(r["position"], POSITION_NAME, POSITIONEN, z.position, "Unbekannte Position in ") ||
         !wort(m["effect"], BEWEGUNG_NAME, BEWEGUNGEN, z.bewegung, "Unbekannte Bewegung in ") || !wort(d["effect"], DIMMER_NAME, DIMMARTEN, z.dimmer, "Unbekannter Dimmer-Effekt in ") ||
-        !wort(c["effect"], FARBE_NAME, FARBARTEN, z.farbe, "Unbekannter Farb-Effekt in ")) return false;
+        !wort(c["effect"], FARBE_NAME, FARBARTEN, z.farbe, "Unbekannter Farb-Effekt in ") || !wort(p["effect"], EFFEKT_NAME, EFFEKTE, z.fx, "Unbekannter Pixel-Effekt in ")) return false;
     if (!regler(r["open"], z.weite, 1, 0, 1.5f) || !regler(m["size"], z.groesse, 0.5f, 0, 1) || !regler(m["rate"], z.tempo, 8, 0.25f, 128) ||
         !regler(m["spread"], z.versatz, z.bewegung == B_WAVE ? 1 : 0, 0, 4) || !regler(m["wings"], z.fluegel, 1, 1, 8) || !regler(m["blocks"], z.bloecke, 1, 1, 8) ||
         !regler(d["intensity"], z.dStaerke, 1, 0, 1) || !regler(d["size"], z.dGroesse, 0.7f, 0, 1) || !regler(d["rate"], z.dTempo, 1, 0.25f, 128) ||
         !regler(d["spread"], z.dVersatz, z.dimmer == D_CHASE ? 1 : 0, 0, 4) || !regler(d["wings"], z.dFluegel, 1, 1, 8) || !regler(c["rate"], z.fTempo, 8, 0.25f, 128) ||
-        !regler(r["rotation"], z.rotation, 0, 0, 1) || !regler(r["uv"], z.uv, 0, 0, 1)) return false;
+        !regler(r["rotation"], z.rotation, 0, 0, 1) || !regler(r["uv"], z.uv, 0, 0, 1) || !regler(p["rate"], z.fxTempo, 4, 0.25f, 128) || !regler(p["sparkle"], z.funkeln, 0, 0, 1)) return false;
     JsonArrayConst u = c["use"];
     if (u.size() > 4) { problem = "Hoechstens vier Farben in "; return false; }
     if (u.size()) { z.nFarben = 0; for (JsonVariantConst v : u) if (!wort(v, FARBROLLE, 4, z.farben[z.nFarben++], "Unbekannte Farbe in ")) return false; }
@@ -169,7 +170,7 @@ class Automatik {
     if (wahl.energie == E_RUHIG) { energie *= 0.45f; if (q > T_GROOVE) q = T_GROOVE; if (q == T_GROOVE && energie < 0.35f) q = T_RUHIG; }
     if (wahl.energie == E_VOLL) { energie = fminf(1, energie * 0.6f + 0.5f); if (q == T_RUHIG || q == T_STILLE) q = T_GROOVE; }
     quelle[1] = energie; quelle[2] = bass; quelle[3] = pegel;
-    if (festerCue >= 0) { nimmCue(festerCue, einwurfLang ? 0.5f : 1); festerCue = -1; teil = q; einwurfBis = einwurfLang ? s + einwurfLang : -1; einwurfLang = 0; return; }
+    if (festerCue >= 0) { nimmCue(festerCue, einwurfLang ? 0.5f : 1); festerCue = -1; teil = q; vonHand = !einwurfLang; einwurfBis = einwurfLang ? s + einwurfLang : -1; einwurfLang = 0; return; }
     bool aufSchlag = floor(s) != floor(vorher), aufTakt = aufSchlag && ((long long)floor(s)) % 4 == 0;
     if (cue < 0) { teil = q; waehle(false); return; }
     if (einwurfBis >= 0) {
@@ -178,9 +179,11 @@ class Automatik {
       if (wahl.wechsel == 0 && vorEinwurf >= 0) nimmCue(vorEinwurf, 1); else waehle(false);
       return;
     }
-    if (weiter && aufSchlag) { weiter = false; waehle(false); return; }
+    if (weiter && aufSchlag) { weiter = vonHand = false; waehle(false); return; }
     if (wahl.wechsel == 0) return;                                        // Cue halten
     if (dropJetzt && q == T_DROP) { teil = q; waehle(true); return; }
+    if (vonHand && s - seitCue < fmax(16, wahl.wechsel)) { teil = q; return; }   // selbst gewaehlter Look bleibt eine Weile
+    vonHand = false;
     if (q != teil && q != T_DROP && aufTakt) { teil = q; waehle(false); return; }
     if (q == T_DROP && teil != T_DROP && aufSchlag) { teil = q; waehle(true); return; }
     double lang = teil == T_DROP ? fmin(16, wahl.wechsel) : wahl.wechsel;
@@ -208,7 +211,7 @@ class Automatik {
   static constexpr float TAU = 6.2831853f;
   uint32_t zufall = 1, cueSaat = 1, altSaat = 1;
   int alt = -1, alteFarbe = 0, festerCue = -1, zuletzt[4] = {-1, -1, -1, -1}, seitFarbe = 0;
-  bool weiter = false;
+  bool weiter = false, vonHand = false;
   Palette album = {}; int vorEinwurf = -1, einwurfLang = 0; double einwurfBis = -1;
   double seitCue = 0, seitWechsel = 0; float ueber = 1, sekJeSchlag = 0.5f, quelle[4] = {0, 0.5f, 0.5f, 0.5f};
 
@@ -325,6 +328,7 @@ class Automatik {
     }
     z.r = x.r; z.g = x.g; z.b = x.b;
     z.uv = wert(r->uv, saat, 13); z.rot = wert(r->rotation, saat, 14);
+    z.fx = r->fx; z.fxSek = fmaxf(0.25f, wert(r->fxTempo, saat, 15)) * sekJeSchlag; z.funkeln = wert(r->funkeln, saat, 16);
     return z;
   }
 };

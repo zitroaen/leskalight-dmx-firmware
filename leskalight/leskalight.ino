@@ -24,11 +24,14 @@ void hilfe() {
   Serial.println("  s            Status");
   Serial.println("  suche        nach einem Update sehen");
   Serial.println("  wlan weg     gespeichertes WLAN loeschen und neu einrichten");
+  Serial.println("  update       Update installieren, wie Pin 14");
   Serial.println("Update installieren: Pin 14 kurz mit GND verbinden");
 }
 
 void aktualisiere() {
   if (!online()) { Serial.println("Update: kein WLAN"); return; }
+  koppelnBis = (millis() + 60000) | 1;
+  if (haDa()) { wunschBis = koppelnBis; Serial.println("Update: Home Assistant ist dran"); return; }
   if (sucheUpdate() && updateVerfuegbar()) installiere();
 }
 
@@ -55,6 +58,7 @@ void befehl(String b) {
   else if (b == "auto") { live("{\"mode\":\"auto\"}"); Serial.println("Show laeuft"); }
   else if (b == "aus") { live("{\"mode\":\"off\"}"); Serial.println("Licht aus"); }
   else if (b.startsWith("live ")) { String m = live(b.substring(5)); Serial.println(m.length() ? m : String("ok")); }   // wie /api/live
+  else if (b == "update") aktualisiere();
   else if (b == "suche") { if (online()) sucheUpdate(); else Serial.println("Update: kein WLAN"); }
 #ifndef OHNE_WLAN
   else if (b == "wlan weg") { speichereWlan("", ""); Serial.println("WLAN geloescht, Neustart"); }
@@ -99,7 +103,7 @@ void loop() {
 #endif
   if (pinGedrueckt()) { Serial.println("Pin 14 ausgeloest"); aktualisiere(); }
   if (online() && !ungeprueft && (int32_t)(millis() - naechsteSuche) >= 0) {
-    naechsteSuche = millis() + (sucheUpdate() ? 6 * 60 * 60 * 1000UL : 10 * 60 * 1000UL);
+    naechsteSuche = millis() + (haDa() || sucheUpdate() || githubDa ? 6 * 60 * 60 * 1000UL : 10 * 60 * 1000UL);
   }
   static uint32_t naechsterTest = 0;
   if (ungeprueft && (int32_t)(millis() - naechsterTest) >= 0) { naechsterTest = millis() + 15000; pruefeSelbsttest(online()); }

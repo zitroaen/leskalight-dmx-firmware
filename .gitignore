@@ -3,3 +3,4 @@ out/
 secrets.h
 __pycache__/
 .pytest_cache/
+custom_components/leskalight/firmware/

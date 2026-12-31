@@ -29,9 +29,13 @@ Voraussetzung: Home Assistant ab 2026.10, Music Assistant ab 2.10.7. Aktionen: `
 
 ## Update installieren
 
-Blinkt die LED auf dem LOLIN32 immer zweimal kurz, gibt es ein Update. **Pin 14 kurz mit GND verbinden**, dann lädt und installiert das Gerät die neue Version. Während des Ladens bleibt das Licht stehen, nach dem Neustart läuft es weiter.
+Die Firmware steckt im Paket der Home-Assistant-Integration. Nach dem Update der Integration zeigt Home Assistant „Firmware“ als Update an, und die LED blinkt immer zweimal kurz. Dann entweder in Home Assistant auf **Installieren** tippen oder **Pin 14 kurz mit GND verbinden**. Home Assistant überträgt die Firmware im Heimnetz, das Gerät braucht dafür kein Internet. Während der Übertragung bleibt das Licht stehen.
 
-Die neue Version läuft zuerst auf Probe. Erreicht sie das WLAN und GitHub nicht innerhalb von fünf Minuten oder geht vorher der Strom weg, startet wieder die alte.
+Beim ersten Mal koppeln sich beide mit einem Schlüssel. Danach nimmt das Gerät Firmware nur noch von diesem Home Assistant an. Für einen neuen Schlüssel Pin 14 kurz mit GND verbinden und innerhalb einer Minute noch einmal installieren.
+
+Meldet sich kein Home Assistant, sieht das Gerät stattdessen bei GitHub nach. Das geht nur, solange dieses Repository öffentlich ist.
+
+Die neue Version läuft zuerst auf Probe. Erreicht sie nicht innerhalb von fünf Minuten das WLAN und Home Assistant oder GitHub, oder geht vorher der Strom weg, startet wieder die alte.
 
 | LED | Bedeutung |
 |---|---|

@@ -168,12 +168,12 @@ void mische(uint32_t t) {
     if (modus == AUS) z.dim = z.rot = 0;
     if (blitzTaste || strobeTaste) {
       z.dim = blitzTaste || t % 250 < 80 ? 1 : 0;        // Strobe: vier Blitze je Sekunde
-      z.r = z.g = z.b = 1;
+      z.r = z.g = z.b = 1; z.fx = FX_NONE; z.funkeln = 0;
     }
     z.dim *= master;
     if (findeId) {
       z.dim = f.id == findeId && t % 500 < 250 ? 1 : 0;
-      z.r = z.g = z.b = 1; z.uv = z.strobe = 0;
+      z.r = z.g = z.b = 1; z.uv = z.strobe = z.funkeln = 0; z.fx = FX_NONE;
     }
     if (blackout) z.dim = 0;
     z.nebel = nebelAn && f.hat(F_FOG) ? 1 : 0;

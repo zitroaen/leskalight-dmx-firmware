@@ -60,15 +60,37 @@ void aendere(String (*wohin)(const String &)) {
   String s; serializeJson(d, s); antworte(400, s);
 }
 
-void sendeLive() { JsonDocument d; liveNach(d.to<JsonObject>()); String s; serializeJson(d, s); antworte(200, s); }
+void sendeLive() { JsonDocument d; liveNach(d.to<JsonObject>()); d["fwWish"] = wunsch(); String s; serializeJson(d, s); antworte(200, s); }
 void sendeShow() { JsonDocument d; showNach(d.to<JsonObject>()); String s; serializeJson(d, s); antworte(200, s); }
 
 void sendeStatus() {
   JsonDocument d;
-  d["id"] = WiFi.macAddress(); d["version"] = FW_VERSION; d["update"] = updateStatus; d["updateReady"] = updateVerfuegbar();
+  d["id"] = WiFi.macAddress(); d["version"] = FW_VERSION; d["build"] = FW_BUILD; d["trial"] = ungeprueft; d["paired"] = updateSchluessel().length() > 0; d["update"] = updateStatus; d["updateReady"] = updateVerfuegbar();
   d["wifi"] = online() ? WiFi.SSID() : String(); d["rssi"] = online() ? WiFi.RSSI() : 0; d["ip"] = WiFi.localIP().toString();
   d["uptime"] = millis() / 1000; d["packets"] = (uint32_t)pakete; d["heap"] = ESP.getFreeHeap();
   String s; serializeJson(d, s); antworte(200, s);
+}
+
+void koppeln() {
+  if (!web.hasHeader("X-LeskaLight")) { antworte(403, "{\"error\":\"Nicht erlaubt\"}"); return; }
+  String s = neuerSchluessel();
+  if (!s.length()) { antworte(403, "{\"error\":\"Schon gekoppelt. Verbinde Pin 14 kurz mit GND und versuche es innerhalb einer Minute noch einmal\"}"); return; }
+  antworte(200, "{\"key\":\"" + s + "\"}");
+}
+// Firmware kommt stueckweise an
+void firmwareStueck() {
+  HTTPRaw &r = web.raw();
+  if (r.status == RAW_START) empfang.beginne(web.header("X-SHA256"), web.header("X-Auth"), web.clientContentLength());
+  else if (r.status == RAW_WRITE) empfang.schreibe(r.buf, r.currentSize);
+  else if (r.status == RAW_END) empfang.schliesse();
+  else empfang.brichAb("Verbindung abgebrochen");
+}
+void firmwareFertig() {
+  wunschBis = 0;
+  if (!empfang.fertig) { JsonDocument d; d["error"] = empfang.fehler.length() ? empfang.fehler : String("Keine Datei"); String s; serializeJson(d, s); antworte(400, s); return; }
+  antworte(200, "{}");
+  Serial.println("Update: fertig, Neustart");
+  neustartUm = millis() + 800;
 }
 
 void speichereWlan(const String &n, const String &p) {
@@ -122,11 +144,14 @@ void starteNetz() {
   web.on("/api/show", HTTP_GET, sendeShow);
   web.on("/api/show", HTTP_POST, []() { aendere(speichereShow); });
   web.on("/api/show/delete", HTTP_POST, []() { aendere(loescheShow); });
-  web.on("/api/show/file", HTTP_GET, []() { String p = web.arg("name"); p = p == "Party" || !speicherDa ? String() : showDatei(p, false); if (p.length()) { File f = LittleFS.open(p); antworte(200, f.readString()); } else antworte(200, STANDARD_SHOW); });
+  web.on("/api/show/file", HTTP_GET, []() { int p = showPlatz(web.arg("name"), false); antworte(200, p < 0 ? String(STANDARD_SHOW) : liesDatei(showPfad(p))); });
   web.on("/api/live", HTTP_GET, sendeLive);
   web.on("/api/live", HTTP_POST, []() { aendere(live); });
-  static const char *KOPF[] = {"X-LeskaLight"};
-  web.collectHeaders(KOPF, 1);
+  web.on("/api/pair", HTTP_POST, koppeln);
+  web.on("/api/update/offer", HTTP_POST, []() { aendere(nimmAngebot); });
+  web.on("/api/firmware", HTTP_POST, firmwareFertig, firmwareStueck);
+  static const char *KOPF[] = {"X-LeskaLight", "X-SHA256", "X-Auth"};
+  web.collectHeaders(KOPF, 3);
   web.onNotFound([]() { web.sendHeader("Location", einrichtung ? "http://192.168.4.1/" : "/"); web.send(302, "text/plain", ""); });
   web.begin();
 }
@@ -137,7 +162,7 @@ void pflegeNetz() {
   if (jetzt && !vorher) {
     Serial.printf("WLAN: verbunden, http://%s oder http://leskalight.local\n", WiFi.localIP().toString().c_str());
     if (einrichtung) beendeEinrichtung();
-    if (!mdnsAn && MDNS.begin("leskalight")) { MDNS.addService("http", "tcp", 80); MDNS.addService("leskalight", "tcp", 80); mdnsAn = true; }
+    if (!mdnsAn && MDNS.begin("leskalight")) { MDNS.addService("http", "tcp", 80); MDNS.addService("leskalight", "tcp", 80); MDNS.addServiceTxt("leskalight", "tcp", "version", FW_VERSION); mdnsAn = true; }
   }
   if (!jetzt && vorher) { Serial.println("WLAN: Verbindung verloren"); offlineSeit = millis(); }
   vorher = jetzt;

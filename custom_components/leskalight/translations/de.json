@@ -15,12 +15,15 @@
       }
     },
     "error": {
-      "cannot_connect": "Unter dieser Adresse antwortet kein LeskaLight ab Version 0.4"
+      "cannot_connect": "Unter dieser Adresse antwortet kein LeskaLight. Ist es eingeschaltet und im WLAN?",
+      "old_firmware": "Das ist ein LeskaLight mit alter Firmware. Verbinde am Gerät Pin 14 kurz mit GND, warte zwei Minuten und versuche es noch einmal"
     },
     "abort": {
       "already_configured": "Schon eingerichtet",
-      "cannot_connect": "Keine Verbindung"
-    }
+      "cannot_connect": "Keine Verbindung",
+      "old_firmware": "Das ist ein LeskaLight mit alter Firmware. Verbinde am Gerät Pin 14 kurz mit GND, warte zwei Minuten und versuche es noch einmal"
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
@@ -114,6 +117,9 @@
       },
       "smoke": {
         "name": "Nebel"
+      },
+      "firmware_reinstall": {
+        "name": "Firmware erneut übertragen"
       }
     },
     "number": {
@@ -157,6 +163,11 @@
       },
       "track": {
         "name": "Titel"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
       }
     }
   },

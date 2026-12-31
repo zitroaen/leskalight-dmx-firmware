@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from datetime import timedelta
@@ -26,6 +27,19 @@ from .sendspin import Verbindung
 
 _LOGGER = logging.getLogger(__name__)
 AUTO, AUS = "auto", "aus"
+
+FIRMWARE = Path(__file__).parent / "firmware"
+NEUSTART = 5  # Sekunden, bis sich das Gerät frühestens wieder meldet
+
+
+def _lies_firmware() -> dict[str, Any] | None:
+    """Beschreibung der mitgelieferten Firmware. Im Quellcode fehlt sie, nur fertige Pakete haben eine."""
+    try:
+        d = json.loads((FIRMWARE / "lolin32.json").read_text(encoding="utf-8"))
+        return {"version": str(d["version"]), "build": int(d["build"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
 
 type LeskaEintrag = ConfigEntry[Zentrale]
 
@@ -60,11 +74,14 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._erledigt: set[int] = set()
         self._vor_titelstil: dict[str, Any] | None = None
         self._zaehler = 0
+        self.firmware: dict[str, Any] | None = None  # im Paket mitgelieferte Firmware: version, build
+        self.installiert = False  # Übertragung läuft
 
     # ---------- Start und Ende ----------
     async def starte(self) -> None:
         """Alles in Gang setzen."""
         self.merk |= await self._speicher.async_load() or {}
+        self.firmware = await self.hass.async_add_executor_job(_lies_firmware)
         await self.lade_stammdaten()
         self.zeit = await verbinde(self.status["ip"], UDP_PORT)
         eintrag = self.config_entry
@@ -124,8 +141,11 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self.show = await self.geraet.lies("show")
         self.rig = await self.geraet.lies("rig")
         self.status = await self.geraet.lies("status")
+        await self._biete_an()
 
     async def _async_update_data(self) -> dict[str, Any]:
+        if self.installiert:  # das Gerät ist beschäftigt oder startet neu
+            return self.data
         try:
             daten = await self.geraet.lies("live")
             self._zaehler += 1
@@ -137,7 +157,68 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         except GeraetFehler as err:
             raise UpdateFailed(str(err)) from err
         self._gemeldet_pruefen(daten)
+        if daten.get("fwWish") and self.firmware_neu:  # am Gerät wurde Pin 14 ausgelöst
+            self.config_entry.async_create_background_task(self.hass, self._installiere_auf_wunsch(), "leskalight firmware")
         return daten
+
+    # ---------- Firmware ----------
+    @property
+    def firmware_neu(self) -> bool:
+        """Die mitgelieferte Firmware ist neuer als die auf dem Gerät."""
+        return bool(self.firmware) and self.firmware["build"] > self.status.get("build", 0)
+
+    async def _biete_an(self) -> None:
+        """Dem Gerät sagen, welche Version bereitliegt. Dann blinkt es und fragt nicht mehr bei GitHub."""
+        if self.firmware and "build" in self.status:
+            await self.geraet.biete_firmware_an(self.firmware["build"], self.firmware["version"])
+
+    async def _installiere_auf_wunsch(self) -> None:
+        try:
+            await self.installiere_firmware()
+        except HomeAssistantError as err:
+            _LOGGER.error("Firmware-Update fehlgeschlagen: %s", err)
+
+    async def installiere_firmware(self) -> None:
+        """Mitgelieferte Firmware übertragen und warten, bis das Gerät damit läuft."""
+        if self.installiert:
+            raise HomeAssistantError("Das Update läuft schon")
+        if self.firmware is None:
+            raise HomeAssistantError("In diesem Paket steckt keine Firmware")
+        self.installiert = True
+        self.async_update_listeners()
+        try:
+            self.status = await self.geraet.lies("status")
+            if "build" not in self.status:
+                raise HomeAssistantError("Die Firmware auf dem Gerät kann das noch nicht. Aktualisiere sie einmal über Pin 14 oder USB")
+            if not self.merk.get("schluessel") or not self.status["paired"]:
+                await self.merke(schluessel=await self.geraet.kopple())
+            datei = await self.hass.async_add_executor_job((FIRMWARE / "leskalight-lolin32.bin").read_bytes)
+            try:
+                await self.geraet.sende_firmware(datei, self.merk["schluessel"])
+            except GeraetFehler as err:
+                if "Schluessel" not in str(err):
+                    raise
+                await self.merke(schluessel=await self.geraet.kopple())
+                await self.geraet.sende_firmware(datei, self.merk["schluessel"])
+            await asyncio.sleep(NEUSTART)
+            for _ in range(60):
+                try:
+                    status = await self.geraet.lies("status")
+                except GeraetFehler:
+                    await asyncio.sleep(2)
+                    continue
+                if status.get("build") == self.firmware["build"]:
+                    self.status = status
+                    await self._biete_an()
+                    return
+                raise HomeAssistantError(f"Das Gerät läuft wieder mit Version {status['version']}. Die neue ist nicht gestartet")
+            raise HomeAssistantError("Das Gerät hat sich nach dem Update nicht zurückgemeldet")
+        except GeraetFehler as err:
+            raise HomeAssistantError(str(err)) from err
+        finally:
+            self.installiert = False
+            self.async_update_listeners()
+            await self.async_request_refresh()
 
     async def befehl(self, **daten: Any) -> None:
         """Anweisung ans Gerät, danach gleich den neuen Stand holen."""

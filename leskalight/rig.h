@@ -12,9 +12,14 @@ const size_t MAX_RIG_BYTES = 16000;
 
 // Funktion eines Kanals. Die Namen stehen so auch in der gespeicherten Datei.
 enum Funktion : uint8_t { F_FIXED, F_PAN, F_PAN_FINE, F_TILT, F_TILT_FINE, F_SPEED, F_DIMMER, F_STROBE,
-                          F_RED, F_GREEN, F_BLUE, F_WHITE, F_AMBER, F_UV, F_ROTATION, F_FOG, F_ANZAHL };
+                          F_RED, F_GREEN, F_BLUE, F_WHITE, F_AMBER, F_UV, F_ROTATION, F_FOG, F_EFFECT, F_EFFECT_SPEED, F_SPARKLE, F_ANZAHL };
 const char *const FUNKTION_NAME[F_ANZAHL] = {"fixed", "pan", "pan_fine", "tilt", "tilt_fine", "speed", "dimmer", "strobe",
-                                             "red", "green", "blue", "white", "amber", "uv", "rotation", "fog"};
+                                             "red", "green", "blue", "white", "amber", "uv", "rotation", "fog", "effect", "effect_speed", "sparkle"};
+
+// Effekte, die eine Lampe mit eigenen LEDs selbst rechnet. Welcher DMX-Wert sie einschaltet, steht im Fixture Type.
+enum Effekt : uint8_t { FX_NONE, FX_FIRE, FX_RAINBOW, FX_METEOR, FX_RUN_UP, FX_RUN_DOWN, FX_VU, FX_VU_RAINBOW, EFFEKTE };
+const char *const EFFEKT_NAME[EFFEKTE] = {"none", "fire", "rainbow", "meteor", "run_up", "run_down", "vu", "vu_rainbow"};
+inline bool eigeneFarbe(Effekt e) { return e == FX_FIRE || e == FX_RAINBOW || e == FX_VU_RAINBOW; }
 
 const char *const ROLLEN_NAME[] = {"all", "mover", "wash", "strobe", "effect", "pixel", "fog"};
 
@@ -29,13 +34,16 @@ struct Fixture {
   uint32_t ip; int leds;                                    // WLED-Geraet statt DMX, leds = 0 heisst DMX
   uint32_t kann;                                            // Bit je Funktion
   Kanal k[MAX_KANAELE];
+  uint8_t fxKanal[EFFEKTE], fxWert[EFFEKTE];                // Kanal ab 1 (0 = kann er nicht) und Wert je Effekt
+  int fxLeds;                                               // so viele LEDs durchlaeuft ein Effekt, 0 = unbekannt
   bool hat(Funktion f) const { return kann & (1u << f); }
 };
 
 struct Rig { int anzahl = 0; Fixture f[MAX_FIXTURES]; };
 
 // Was eine Lampe tun soll, unabhaengig vom Modell. Winkel in Grad: Pan 0 = nach vorne, Tilt 0 = senkrecht nach oben.
-struct Zustand { float dim = 0, r = 0, g = 0, b = 0, uv = 0, strobe = 0, rot = 0, pan = 0, tilt = 0, nebel = 0; };
+struct Zustand { float dim = 0, r = 0, g = 0, b = 0, uv = 0, strobe = 0, rot = 0, pan = 0, tilt = 0, nebel = 0;
+                 Effekt fx = FX_NONE; float fxSek = 2, funkeln = 0; };   // fxSek: Dauer eines Durchlaufs in Sekunden
 
 inline float grenze(float x, float a, float b) { return x < a ? a : x > b ? b : x; }   // NaN wird vorher aussortiert
 
@@ -72,6 +80,11 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
         if (byteWert(c["off"], 0) < 0 || byteWert(c["min"], 0) < 0 || byteWert(c["max"], 255) < 0) {
           snprintf(fehler, n, "%.40s, Kanal %d: Werte 0 bis 255", name, nr); return false;
         }
+        for (JsonPairConst e : c["effects"].as<JsonObjectConst>()) {
+          bool gibt = false;
+          for (int i = 1; i < EFFEKTE; i++) gibt |= !strcmp(e.key().c_str(), EFFEKT_NAME[i]);
+          if (!gibt || e.value().isNull() || byteWert(e.value(), 0) < 0) { snprintf(fehler, n, "%.40s, Kanal %d: Effekt nicht lesbar", name, nr); return false; }
+        }
       }
     }
   }
@@ -104,6 +117,8 @@ inline bool liesRig(JsonVariantConst d, Rig &rig, char *fehler, size_t n) {
       for (int i = 0; i < F_ANZAHL; i++) if (!strcmp(c["f"] | "", FUNKTION_NAME[i])) k.f = (Funktion)i;
       k.aus = byteWert(c["off"], 0); k.min = byteWert(c["min"], 0); k.max = byteWert(c["max"], 255);
       f.kann |= 1u << k.f;
+      for (int i = 1; i < EFFEKTE; i++) if (k.f == F_EFFECT && !c["effects"][EFFEKT_NAME[i]].isNull()) { f.fxKanal[i] = f.kanaele; f.fxWert[i] = byteWert(c["effects"][EFFEKT_NAME[i]], 0); }
+      if (k.f == F_EFFECT_SPEED) f.fxLeds = (int)grenze(c["leds"] | 0, 0, 1000);
     }
     f.adresse = x["address"] | 0;
     if (f.adresse < 1 || f.adresse + f.kanaele - 1 > 512) { snprintf(fehler, n, "%.40s: Adresse muss zwischen 1 und %d liegen", name, 513 - f.kanaele); return false; }
@@ -132,6 +147,8 @@ inline void rechne(const Fixture &f, const Zustand &z, uint8_t *dmx) {
   if (f.hat(F_WHITE)) { w = fminf(r, fminf(g, b)); r -= w; g -= w; b -= w; }
   if (f.hat(F_AMBER)) { a = fminf(r, 2 * g); r -= a; g -= a / 2; }
   float farbe = dim <= 0 ? 0 : f.hat(F_DIMMER) ? 1 : dim;   // ohne Dimmer-Kanal dimmen die Farben selbst
+  // Effekte mit eigenen Farben lassen sich nicht dimmen. Soll es dunkler sein, leuchtet die Lampe stattdessen einfarbig.
+  Effekt fx = dim <= 0 || !f.fxKanal[z.fx] || (eigeneFarbe(z.fx) && !f.hat(F_DIMMER) && dim < 0.3f) ? FX_NONE : z.fx;
   uint16_t pan = winkelWert(z.pan, f.panVersatz, f.panUmkehr, f.panBereich);
   uint16_t tilt = winkelWert(z.tilt, f.tiltVersatz, f.tiltUmkehr, f.tiltBereich);
 
@@ -154,6 +171,15 @@ inline void rechne(const Fixture &f, const Zustand &z, uint8_t *dmx) {
       case F_UV: v = uv * farbe; break;
       case F_ROTATION: v = z.rot; break;
       case F_FOG: v = z.nebel; break;
+      case F_SPARKLE: v = dim > 0 ? z.funkeln * dim : 0; break;
+      case F_EFFECT: ziel = fx && f.fxKanal[fx] == i + 1 ? f.fxWert[fx] : k.aus; continue;
+      case F_EFFECT_SPEED:
+        if (!fx) break;
+        if (f.fxLeds) {                                    // Wert = 255 minus Millisekunden je Schritt, so dauert ein Durchlauf genau fxSek
+          float ms = fx == FX_FIRE ? 15 : z.fxSek * 1000 / (fx == FX_RAINBOW ? 256 / 3.0f : fx == FX_METEOR ? 2 * f.fxLeds : f.fxLeds);
+          ziel = (uint8_t)lroundf(grenze(255 - ms, 0, 255)); continue;
+        }
+        v = grenze(1 - log2f(grenze(z.fxSek, 0.25f, 16) * 4) / 6, 0.01f, 1); break;
       default: break;                                      // fixed und speed: immer der feste Wert
     }
     v = grenze(v, 0, 1);
@@ -168,5 +194,7 @@ inline void nimm(JsonObjectConst d, const char *name, float &ziel, float a, floa
 inline void nimmZustand(JsonObjectConst d, Zustand &z) {
   nimm(d, "dim", z.dim, 0, 1); nimm(d, "r", z.r, 0, 1); nimm(d, "g", z.g, 0, 1); nimm(d, "b", z.b, 0, 1);
   nimm(d, "uv", z.uv, 0, 1); nimm(d, "strobe", z.strobe, 0, 1); nimm(d, "rot", z.rot, 0, 1);
+  nimm(d, "sparkle", z.funkeln, 0, 1); nimm(d, "fxSec", z.fxSek, 0.2f, 30);
+  for (int i = 0; i < EFFEKTE; i++) if (!strcmp(d["fx"] | "", EFFEKT_NAME[i])) z.fx = (Effekt)i;
   nimm(d, "pan", z.pan, -540, 540); nimm(d, "tilt", z.tilt, -540, 540);
 }

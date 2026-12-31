@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import EntityCategory
 
 from .entity import LeskaEntity
 from .zentrale import LeskaEintrag, Zentrale
@@ -27,7 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, eintrag: LeskaEintrag, add) -> 
     tasten = dict(TASTEN)
     if any(t["role"] == "fog" and any(f["type"] == t["id"] for f in z.rig["fixtures"]) for t in z.rig["types"]):
         tasten["smoke"] = ("mdi:weather-fog", lambda z: z.befehl(smoke=3))
-    add(Taste(z, k, *v) for k, v in tasten.items())
+    add([*(Taste(z, k, *v) for k, v in tasten.items()), NochEinmal(z)])
 
 
 class Taste(LeskaEntity, ButtonEntity):
@@ -40,3 +41,12 @@ class Taste(LeskaEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self._tut(self.coordinator)
+
+
+class NochEinmal(Taste):
+    """Die mitgelieferte Firmware erneut übertragen, auch ohne neue Version."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, z: Zentrale) -> None:
+        super().__init__(z, "firmware_reinstall", "mdi:memory-arrow-down", lambda z: z.installiere_firmware())

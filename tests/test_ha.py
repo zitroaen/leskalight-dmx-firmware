@@ -1,6 +1,7 @@
 import asyncio
 import math
 import struct
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -55,11 +56,61 @@ async def test_einrichten(hass, geraet):
     await hass.async_block_till_done()
 
 
+async def test_gefunden(hass, geraet):
+    """Meldet sich das Gerät im Netz, bietet Home Assistant es an."""
+    from ipaddress import ip_address
+
+    from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+
+    ip, port = geraet.host.split(":")
+    info = ZeroconfServiceInfo(ip_address=ip_address(ip), ip_addresses=[ip_address(ip)], port=int(port), hostname="leskalight.local.", type="_leskalight._tcp.local.", name="leskalight._leskalight._tcp.local.", properties={})
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=info)
+    assert r["step_id"] == "confirm"
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["type"] == "create_entry" and r["result"].unique_id == "AA:BB:CC:DD:EE:FF"
+    await hass.async_block_till_done()
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=info)
+    assert r["reason"] == "already_configured"
+
+
+async def test_alte_firmware(hass, socket_enabled):
+    app = web.Application()
+    app.router.add_get("/", lambda _: web.Response(text="<h1>LeskaLight DMX</h1>", content_type="text/html"))
+
+    async def weiter(_):
+        raise web.HTTPFound("/")
+
+    app.router.add_get("/api/status", weiter)
+    t = TestServer(app, host="127.0.0.1")
+    await t.start_server()
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"host": f"127.0.0.1:{t.port}"})
+    assert r["errors"] == {"base": "old_firmware"}
+    await t.close()
+
+
+async def test_firmware_update(hass, geraet, monkeypatch):
+    """Koppeln, übertragen, auf den Neustart warten, auch ausgelöst durch Pin 14."""
+    monkeypatch.setattr("custom_components.leskalight.zentrale._lies_firmware", lambda: {"version": "0.5.9", "build": 9})
+    monkeypatch.setattr("custom_components.leskalight.zentrale.NEUSTART", 0)
+    monkeypatch.setattr("pathlib.Path.read_bytes", lambda s, alt=Path.read_bytes: b"F" * 200_000 if s.name == "leskalight-lolin32.bin" else alt(s))
+    e = await richte_ein(hass, geraet)
+    u = eid(hass, "update", "firmware")
+    assert hass.states.get(u).state == "on" and hass.states.get(u).attributes["latest_version"] == "0.5.9"
+    assert geraet.angebot["build"] == 9
+    await hass.services.async_call("update", "install", {"entity_id": u}, blocking=True)
+    assert geraet.build == 9 and hass.states.get(u).state == "off"
+    geraet.build, geraet.wunsch, geraet.schluessel = 5, True, "ab" * 32  # neuer Schlüssel am Gerät, Pin 14 gedrückt
+    await e.runtime_data.lade_stammdaten()
+    await bis(lambda: geraet.build == 9)
+    await bis(lambda: not e.runtime_data.installiert)
+
+
 async def test_bedienung(hass, geraet):
     e = await richte_ein(hass, geraet)
     eintraege = er.async_entries_for_config_entry(er.async_get(hass), e.entry_id)
     print(sorted(x.entity_id for x in eintraege))
-    assert len(eintraege) == 6 + 7 + 4 + 6 + 1 + 5
+    assert len(eintraege) == 8 + 7 + 4 + 7 + 1 + 5 + 1
     ruf = hass.services.async_call
 
     async def tu(bereich, dienst, schluessel, **daten):
