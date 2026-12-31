@@ -1,5 +1,5 @@
 // Lichtpult fuer Home Assistant und als App auf dem Home-Bildschirm. Braucht nur "ruf(nachricht)" zum Server.
-const {macheBuehne}=await import('./buehne.js'+new URL(import.meta.url).search);
+import {macheBuehne} from './buehne.js';
 const TEILE={calm:'Ruhig',groove:'Groove',build:'Aufbau',drop:'Drop'};
 const h=(tag,a,...k)=>{const e=document.createElement(tag);for(const[n,v]of Object.entries(a||{}))n.startsWith('on')?e.addEventListener(n.slice(2),v):v!=null&&v!==false&&e.setAttribute(n,v===true?'':v);e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e};
 const svg=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
@@ -7,7 +7,7 @@ const ZEICHEN={vor:'M6 5v14l9-7zM16.5 5h2.5v14h-2.5z',zurueck:'M18 5v14l-9-7zM5 
 const zeit=s=>s==null||s<0?'':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const CSS=`
 :host{--bg:#0c0d13;--karte:#171923;--el:#262a3a;--rand:#363c52;--text:#f0f1f7;--leise:#a9b0c5;--akz:#ffbf3f;--rot:#ff5b4d;
- display:block;height:100%;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ display:block;height:100vh;height:100dvh;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 button{font:inherit;color:inherit;background:var(--el);border:0;border-radius:.8rem;min-height:3rem;padding:.4rem .8rem;cursor:pointer;touch-action:manipulation}
 button:active{filter:brightness(1.35)}button:disabled{opacity:.4}:focus-visible{outline:2px solid var(--akz);outline-offset:2px}
@@ -53,7 +53,8 @@ class Lichtpult extends HTMLElement{
   // In Home Assistant kommt "hass" von aussen, in der App setzt app.html "ruf" selbst
   set hass(w){this._hass=w;if(!this.ruf)this.ruf=n=>this._hass.callWS(n);this.beginne()}
   set narrow(w){this._schmal=w;if(this.menue)this.menue.hidden=!this._hass}
-  connectedCallback(){this.da=true;if(this.ruf)this.beginne();if(this.st){this.b&&this.b.starte();this.runde()}
+  // Home Assistant kann hass setzen, bevor dieses Element bekannt ist. Dann den Wert noch einmal durch den Setter schicken.
+  connectedCallback(){this.da=true;for(const n of['narrow','hass'])if(Object.hasOwn(this,n)){const w=this[n];delete this[n];this[n]=w}if(this.ruf)this.beginne();if(this.st){this.b&&this.b.starte();this.runde()}
     const wach=async()=>{try{if(!document.hidden)this.sperre=await navigator.wakeLock.request('screen')}catch(e){}};wach();this.wach=wach;document.addEventListener('visibilitychange',wach)}
   disconnectedCallback(){this.da=false;document.removeEventListener('visibilitychange',this.wach);this.sperre&&this.sperre.release().catch(()=>0)}
   async beginne(){if(this.begonnen)return;this.begonnen=true;
