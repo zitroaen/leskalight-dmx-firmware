@@ -591,7 +591,7 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
         async def play_media(self, q, uri, option):
             self.art.append(option)
             i = self.s.index_in_buffer + 1
-            self.t[i:i] = [self.q(n) for n in uri.split("/")[-1].split("+")]
+            self.t[i:i] = [self.q(n) for n in ([f"M{k}" for k in range(900)] if uri.endswith("/lang") else uri.split("/")[-1].split("+"))]
 
         async def move_item(self, q, kennung, um):
             i = next(k for k, x in enumerate(self.t) if x.queue_item_id == kennung)
@@ -603,6 +603,14 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
             self.t = [x for x in self.t if x.queue_item_id != kennung]
 
     class Musik:
+        async def get_item_by_uri(self, uri):
+            return SimpleNamespace(uri=uri, item_id="lang", provider="s", media_type="playlist", name="Monkeymix", owner="ich")
+
+        get_album_tracks = get_artist_tracks = None
+
+        async def get_playlist_tracks(self, kennung, anbieter, limit=500, offset=0):
+            return [titel(f"M{i}") for i in range(1234)][offset : offset + limit]
+
         async def search(self, text, arten, limit, library_only=False):
             return SimpleNamespace(
                 tracks=[titel("Atemlos", "Anna", version="Karaoke Version"), titel("Atemlos", "Helene"), titel("Atemlos", "Helene", uri="s://track/2"), titel("Weg", available=False)],
@@ -641,6 +649,15 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
     assert kommt(8) == ["P81", "N", "A", "B", "C", "D", "S", "L0"]
     await frage("queue_do", action="remove", items=r["ids"])
     await frage("queue_do", action="remove", item=r2["ids"][0])
+    # Lange Playlists: alle Titel anzeigen, Wünsche bleiben davor, Zurücknehmen nimmt alles heraus
+    r = await frage("browse", uri="s://playlist/lang")
+    assert isinstance(r, dict), r
+    assert [len(r["tracks"]), r["tracks"][-1]["title"]] == [1234, "M1233"]
+    vorher = [x.name for x in schl.t]
+    r = await frage("queue_do", action="add", uri="s://playlist/lang")
+    assert kommt(8) == ["P81", "N", "A", "B", "C", "D", "M0", "M1"] and len(r["ids"]) == 900
+    await frage("queue_do", action="remove", items=r["ids"])
+    assert [x.name for x in schl.t] == vorher
     l = await frage("queue")
     assert [x["title"] for x in l["next"][:3]] == ["P81", "N", "A"] and l["current"]["title"] == "P80" and l["played"][-1]["title"] == "P79"
     schl.s.current_item, schl.s.next_item, schl.s.crossfade_enabled = schl.t[80], SimpleNamespace(name="veraltet"), False

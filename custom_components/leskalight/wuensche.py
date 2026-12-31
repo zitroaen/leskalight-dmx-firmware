@@ -17,12 +17,13 @@ import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
 
 _LOGGER = logging.getLogger(__name__)
+SEITE, HOECHSTENS = 500, 5000  # Titel einer Playlist: so viele auf einmal holen, so viele insgesamt
 VORAUS, ZURUECK, LUECKE = 150, 12, 3  # gezeigte Titel, gerade gelaufene, fremde Titel zwischen Wünschen
 BEFEHL = {
     vol.Required("action"): vol.In(["add", "move", "remove", "play", "replace"]),
     vol.Optional("uri"): vol.All(str, vol.Length(max=300)),
     vol.Optional("item"): vol.All(str, vol.Length(max=100)),
-    vol.Optional("items"): vol.All([str], vol.Length(min=1, max=250)),
+    vol.Optional("items"): vol.All([str], vol.Length(min=1, max=HOECHSTENS)),
     vol.Optional("after"): vol.Any(None, vol.All(str, vol.Length(max=100))),
     vol.Optional("where", default="wishes"): vol.In(["next", "wishes"]),
 }
@@ -127,26 +128,37 @@ class Wuensche:
         # Music Assistant legt selbst Listen wie „500 Random tracks“ an, die helfen Gästen nicht
         return {"playlists": [self._titel(x) for x in listen if not self._eingebaut(x)]}
 
+    async def _playlist(self, kennung: str, anbieter: str) -> list[Any]:
+        """Alle Titel einer Playlist. Music Assistant gibt sie seitenweise heraus."""
+        hole = self._mass().music.get_playlist_tracks
+        titel = list(await hole(kennung, anbieter))
+        while titel and len(titel) < HOECHSTENS:
+            seite = await hole(kennung, anbieter, limit=SEITE, offset=len(titel))
+            titel += seite
+            if len(seite) < SEITE:
+                break
+        return titel[:HOECHSTENS]
+
     async def oeffne(self, uri: str) -> dict[str, Any]:
         """Titel eines Albums, einer Playlist oder eines Interpreten."""
         m = self._mass()
         x = await m.music.get_item_by_uri(uri)
         art = str(getattr(x.media_type, "value", x.media_type))
-        hole = {"album": m.music.get_album_tracks, "playlist": m.music.get_playlist_tracks, "artist": m.music.get_artist_tracks}.get(art)
+        hole = {"album": m.music.get_album_tracks, "playlist": self._playlist, "artist": m.music.get_artist_tracks}.get(art)
         if hole is None:
             raise HomeAssistantError("Das lässt sich nicht öffnen")
-        titel = [self._titel(t) for t in (await hole(x.item_id, x.provider))[:200] if getattr(t, "available", True) is not False]
+        titel = [self._titel(t) for t in (await hole(x.item_id, x.provider)) if getattr(t, "available", True) is not False]
         if art == "artist" and not titel:  # manche Dienste geben die Titel eines Interpreten nur über die Suche her
             r = await m.music.search(x.name, ["track"], limit=20)
             titel = [self._titel(t) for t in r.tracks if any(_name(a.name) == _name(x.name) for a in getattr(t, "artists", None) or [])]
         return {"item": self._titel(x), "tracks": titel}
 
     # ---------- Warteschlange ----------
-    async def _lade(self, s: Any) -> tuple[int, int, list[Any]]:
+    async def _lade(self, s: Any, voraus: int = VORAUS) -> tuple[int, int, list[Any]]:
         """Nummer des laufenden Titels, Nummer des ersten geladenen und die Titel ab dort."""
         jetzt = s.current_index if s.current_index is not None else -1
         ab = max(0, jetzt - ZURUECK)
-        return jetzt, ab, await self._mass().player_queues.get_queue_items(s.queue_id, limit=VORAUS + ZURUECK + 1, offset=ab)
+        return jetzt, ab, await self._mass().player_queues.get_queue_items(s.queue_id, limit=voraus + ZURUECK + 1, offset=ab)
 
     @staticmethod
     def _ist_da(s: Any) -> int:
@@ -203,7 +215,7 @@ class Wuensche:
                     await m.player_queues.play_media(s.queue_id, uri, action)
             elif action == "remove" and items:  # eine ganze Playlist wieder herausnehmen
                 fest = self._ist_da(s)
-                _, ab, alle = await self._lade(s)
+                _, ab, alle = await self._lade(s, 2 * HOECHSTENS)
                 for kennung in [q.queue_item_id for n, q in enumerate(alle) if ab + n > fest and q.queue_item_id in set(items)]:
                     await m.player_queues.delete_item(s.queue_id, kennung)
             elif not id:
@@ -226,12 +238,14 @@ class Wuensche:
 
     async def _stelle_an(self, m: Any, s: Any, uri: str, wo: str) -> list[str]:
         leer = not s.items or s.current_index is None or s.ended
-        _, _, vorher = await self._lade(s)
+        # Eine lange Playlist reicht weit über das hinaus, was sonst geladen wird
+        voraus = VORAUS if "track/" in uri else 2 * HOECHSTENS
+        _, _, vorher = await self._lade(s, voraus)
         bekannt = {q.queue_item_id for q in vorher}
         await m.player_queues.play_media(s.queue_id, uri, "play" if leer else "next")
         s = self._schlange()
         for _ in range(10):  # die Liste kommt einen Moment nach dem Befehl
-            jetzt, ab, alle = await self._lade(s)
+            jetzt, ab, alle = await self._lade(s, voraus)
             if neu := [q.queue_item_id for q in alle if q.queue_item_id not in bekannt]:
                 break
             await asyncio.sleep(0.2)
