@@ -40,6 +40,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 #schluss{position:absolute;left:calc(9vw + 56vh);right:2vw;top:12vh;height:56vh;opacity:0;text-align:center;-webkit-transition:opacity 1.4s ease-in;transition:opacity 1.4s ease-in}
 #schluss.allein{left:5vw;right:5vw;top:22vh}
 #schluss.an{opacity:1;-webkit-transition:opacity 1.6s ease-out;transition:opacity 1.6s ease-out}
+#schluss.schnell{-webkit-transition:opacity .35s;transition:opacity .35s}
 #schluss>span{position:absolute;left:0;right:0;top:50%;-webkit-transform:translateY(-54%);transform:translateY(-54%)}
 #schluss em{display:block;font-style:normal;font-weight:400;font-size:2.7vh;letter-spacing:.34em;padding-left:.34em;text-transform:uppercase;color:#e4ddd0}
 #schluss u{display:block;width:0;height:1px;margin:3.4vh auto 1.6vh;background:-webkit-linear-gradient(left,rgba(232,205,150,0),#e8cd96,rgba(232,205,150,0));background:linear-gradient(90deg,rgba(232,205,150,0),#e8cd96,rgba(232,205,150,0));-webkit-transition:width 2.4s ease-out;transition:width 2.4s ease-out}
@@ -197,9 +198,9 @@ function lies(jetzt){
   var m=d&&d.music,karaoke=m&&(text.lines.length?'sync':text.plain?'glatt':null),inhalt=d?d.set.inhalt:'aus',art=inhalt;
   if(inhalt==='auto')art=karaoke==='sync'?'karaoke':'cover';if(inhalt==='karaoke'&&!karaoke)art='cover';if(!m||!m.title)art=inhalt==='aus'?'aus':'visual';
   var v=d?d.set.visual:'nebel';if(v==='wechsel'){if(jetzt-seitWahl>45000){seitWahl=jetzt;wahl=REIHE[(REIHE.indexOf(wahl)+1)%REIHE.length]}v=wahl}
+  wechsel(m,jetzt);
   var uhrJetzt=uhrzeit(jetzt);if(uhrJetzt)art='uhr';
   var ende=nachText(m,karaoke,art,jetzt);if(uhrJetzt)ende='';if(ende==='cover')art='cover';else if(ende)art=m&&m.title?'karaoke':'schrift';
-  var titel=m?m.title+'|'+m.artist:'';if(titel!==letzterTitel){letzterTitel=titel;titelUm=jetzt}
   return{m:m,art:art,visual:v,karaoke:karaoke,ende:ende,uhr:uhrJetzt}}
 // ---------- Uhr ----------
 var TAGE=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],MONATE=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],TAG=86400000;
@@ -236,6 +237,16 @@ function zeigeUhr(art,jetzt){
   else if(will)an(U,true);
   an($('ecke'),!!(d&&d.set.uhr&&!art))}
 function stelle(m,jetzt){return m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0}
+// Beim Ueberblenden wechselt der Titel schon vor dem Ende. Wie viel frueher, zeigt der letzte Wechsel. Bis dahin gelten 12 Sekunden.
+var frueher=12000,restVorher=null,sperre=-1e9;
+function wechsel(m,jetzt){
+  var titel=m?m.title+'|'+m.artist:'';
+  if(titel!==letzterTitel){
+    if(restVorher!==null&&restVorher>-3000&&restVorher<25000)frueher=Math.max(1000,restVorher+800);   // sonst wurde uebersprungen
+    if($('schluss')._an&&!textAn){sperre=jetzt;$('schluss').classList.add('schnell')}
+    letzterTitel=titel;titelUm=jetzt}
+  if(jetzt-sperre>600)$('schluss').classList.remove('schnell');
+  restVorher=m&&m.duration&&m.state==='playing'?m.duration*1000-stelle(m,jetzt):null}
 // Was nach der letzten Zeile kommt: erst wird der Text leise, dann erscheint der Schriftzug, danach das grosse Cover
 var AUF=1100,ZU=1400,probe=null,probeAb=-1e9;
 var textAn=false,textAb=-1e9,textZu=-1e9;
@@ -246,11 +257,12 @@ function nachText(m,karaoke,art,jetzt){
   if(!d||!m||!m.title)return'';var S=d.set,dauer=(S.schluss_dauer||5)*1000,z;
   if(probe===null)probe=d.probe||0;if((d.probe||0)!==probe){probe=d.probe||0;probeAb=jetzt}
   z=jetzt-probeAb;if(z<AUF+dauer+300)return z<AUF?'still':z<AUF+dauer-ZU?'schrift':'still';
+  if(jetzt-sperre<450)return'still';if(jetzt-titelUm<4000)return'';   // neuer Titel: erst den Schriftzug weg, dann der neue Text
   if(art!=='karaoke'||karaoke!=='sync')return'';
   var L=text.lines,i=L.length-1;while(i>=0&&!L[i][1])i--;if(i<0)return'';
   var aus=i+1<L.length?L[i+1][0]:L[i][0]+Math.min(8000,2800+80*L[i][1].length);
   z=stelle(m,jetzt)+250-aus;if(z<0)return'';
-  if(m.duration)dauer=Math.min(dauer,m.duration*1000-aus-AUF-600);
+  if(m.duration)dauer=Math.min(dauer,m.duration*1000-aus-AUF-(m.crossfade?frueher:600));
   if(!S.schluss||!(S.schluss_klein||S.schluss_gross)||dauer<2800)return z<1500?'still':'cover';
   return z<AUF?'still':z<AUF+dauer-ZU?'schrift':z<AUF+dauer+300?'still':'cover'}
 // Blackout macht auch den Fernseher schwarz, aber nur kurz: Ist das Licht laenger aus, soll er nicht defekt wirken
