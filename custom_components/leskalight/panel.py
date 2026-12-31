@@ -92,7 +92,7 @@ async def ws_live(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
     async def lies() -> dict[str, Any]:
         z = _zentrale(hass)
-        d = {"live": await z.live_jetzt(), "music": z.musik.stand()}
+        d = {"live": await z.live_jetzt(), "music": z.musik.stand(), "tv": z.tv.kurz()}
         if msg["all"]:
             d |= {"rig": z.rig, "show": z.show}
         return d
@@ -148,6 +148,7 @@ async def ws_music(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         vol.Optional("run"): bool,
         vol.Optional("preview", default=False): bool,
         vol.Optional("preview_clock", default=False): bool,
+        vol.Optional("show"): vol.In(["text", "uhr"]),
     }
 )
 @websocket_api.async_response
@@ -166,6 +167,8 @@ async def ws_tv(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             tv.probe += 1
         if msg["preview_clock"]:
             tv.probe_uhr += 1
+        if "show" in msg:
+            tv.zeige(msg["show"])
         if "run" in msg:
             if msg["run"]:
                 tv.starte(hass)

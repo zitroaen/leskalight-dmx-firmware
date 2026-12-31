@@ -38,6 +38,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 #zeilen{-webkit-transition:opacity .9s;transition:opacity .9s}.still #zeilen{opacity:0}
 /* Schriftzug nach dem Songtext: bewusst das Gegenteil davon, feine Serifen, viel Luft, langsame Bewegung */
 #schluss{position:absolute;left:calc(9vw + 56vh);right:2vw;top:12vh;height:56vh;opacity:0;text-align:center;-webkit-transition:opacity 1.4s ease-in;transition:opacity 1.4s ease-in}
+#schluss.allein{left:5vw;right:5vw;top:22vh}
 #schluss.an{opacity:1;-webkit-transition:opacity 1.6s ease-out;transition:opacity 1.6s ease-out}
 #schluss>span{position:absolute;left:0;right:0;top:50%;-webkit-transform:translateY(-54%);transform:translateY(-54%)}
 #schluss em{display:block;font-style:normal;font-weight:400;font-size:2.7vh;letter-spacing:.34em;padding-left:.34em;text-transform:uppercase;color:#e4ddd0}
@@ -197,7 +198,7 @@ function lies(jetzt){
   if(inhalt==='auto')art=karaoke==='sync'?'karaoke':'cover';if(inhalt==='karaoke'&&!karaoke)art='cover';if(!m||!m.title)art=inhalt==='aus'?'aus':'visual';
   var v=d?d.set.visual:'nebel';if(v==='wechsel'){if(jetzt-seitWahl>45000){seitWahl=jetzt;wahl=REIHE[(REIHE.indexOf(wahl)+1)%REIHE.length]}v=wahl}
   var uhrJetzt=uhrzeit(jetzt);if(uhrJetzt)art='uhr';
-  var ende=nachText(m,karaoke,art,jetzt);if(uhrJetzt)ende='';if(ende==='cover')art='cover';else if(ende)art='karaoke';
+  var ende=nachText(m,karaoke,art,jetzt);if(uhrJetzt)ende='';if(ende==='cover')art='cover';else if(ende)art=m&&m.title?'karaoke':'schrift';
   var titel=m?m.title+'|'+m.artist:'';if(titel!==letzterTitel){letzterTitel=titel;titelUm=jetzt}
   return{m:m,art:art,visual:v,karaoke:karaoke,ende:ende,uhr:uhrJetzt}}
 // ---------- Uhr ----------
@@ -219,11 +220,12 @@ function uhrzeit(jetzt){
   if(probeU===null)probeU=d.probe_uhr||0;if((d.probe_uhr||0)!==probeU){probeU=d.probe_uhr||0;uhrAb=jetzt;sprung=-rest-VOR}
   if(jetzt-uhrAb<VOR+NACH){t+=sprung;art='riesig';rest=t-ziel}
   else if(S.mitternacht&&rest>=-S.mitternacht*60000&&rest<DANACH)art='riesig';
+  if(d.zeig==='uhr')art='riesig';
   var sek=Math.floor(t/1000);if(sek!==uhrSek){
     var o=new Date(sek*1000),z=zwei(o.getUTCHours())+zwei(o.getUTCMinutes())+zwei(o.getUTCSeconds()),q=$('uz').children,n=0,i,datum=TAGE[o.getUTCDay()]+', '+o.getUTCDate()+'. '+MONATE[o.getUTCMonth()];
     for(i=0;i<q.length;i++)if(!/p/.test(q[i].className))txt(q[i],z.charAt(n++));
     txt($('ud'),datum+' '+o.getUTCFullYear());txt($('eu'),z.substr(0,2)+':'+z.substr(2,2));txt($('ed'),datum);
-    var G=$('ug');if(rest>=0&&S.moment_text){txt(G,S.moment_text);if(S.moment_text.length>40)G.classList.add('lang');else G.classList.remove('lang')}an(G,rest>=0&&!!S.moment_text&&art==='riesig');
+    var G=$('ug');var mitText=rest>=0&&rest<DANACH&&!!S.moment_text;if(mitText){txt(G,S.moment_text);if(S.moment_text.length>40)G.classList.add('lang');else G.classList.remove('lang')}an(G,mitText&&art==='riesig');
     if(sek===uhrSek+1&&sek*1000===ziel&&art==='riesig'){var U=$('uhr');U.classList.add('schlag');setTimeout(function(){U.classList.remove('schlag')},3100)}
     uhrSek=sek}
   return art}
@@ -236,7 +238,11 @@ function zeigeUhr(art,jetzt){
 function stelle(m,jetzt){return m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0}
 // Was nach der letzten Zeile kommt: erst wird der Text leise, dann erscheint der Schriftzug, danach das grosse Cover
 var AUF=1100,ZU=1400,probe=null,probeAb=-1e9;
+var textAn=false,textAb=-1e9,textZu=-1e9;
 function nachText(m,karaoke,art,jetzt){
+  // Vom Lichtpult spontan eingeblendet, geht auch ohne Musik
+  var soll=!!d&&d.zeig==='text';if(soll!==textAn){textAn=soll;if(soll)textAb=jetzt;else textZu=jetzt}
+  if(d&&textAn)return jetzt-textAb<AUF?'still':'schrift';if(d&&jetzt-textZu<ZU+200)return'still';
   if(!d||!m||!m.title)return'';var S=d.set,dauer=(S.schluss_dauer||5)*1000,z;
   if(probe===null)probe=d.probe||0;if((d.probe||0)!==probe){probe=d.probe||0;probeAb=jetzt}
   z=jetzt-probeAb;if(z<AUF+dauer+300)return z<AUF?'still':z<AUF+dauer-ZU?'schrift':'still';
@@ -252,7 +258,7 @@ var aus=null;
 function schwarz(jetzt){var b=!!(d&&d.blackout);if(d&&aus===null)aus=b?-1e9:0;if(d&&!b)aus=0;else if(b&&aus===0)aus=jetzt;return b&&jetzt-aus<15000}
 function zeige(l,jetzt){
   var m=l.m;var singt=l.art==='karaoke',k=(l.art==='cover'||singt?'lage an':'lage')+(l.visual==='kreis'?' rund':'')+(singt?' sing':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;var kt=(singt?'lage an':'lage')+(l.ende?' still':'')+(d&&d.set.uhr?' mituhr':'');if($('text')._k!==kt)$('text')._k=$('text').className=kt;
-  if(l.ende==='schrift'&&!$('schluss')._an){var gr=d.set.schluss_gross||'';txt($('s1'),d.set.schluss_klein);txt($('s2'),gr);$('s2').className=gr.length>26?'lang':gr.length>15?'mittel':''}
+  if(l.ende==='schrift'&&!$('schluss')._an){var gr=d.set.schluss_gross||'';txt($('s1'),d.set.schluss_klein);txt($('s2'),gr);$('s2').className=gr.length>26?'lang':gr.length>15?'mittel':'';if(m&&m.title)$('schluss').classList.remove('allein');else $('schluss').classList.add('allein')}
   an($('schluss'),l.ende==='schrift');an($('dunkel'),schwarz(jetzt));zeigeUhr(l.uhr,jetzt);
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
   an($('klein'),!!(m&&m.title)&&(l.art==='visual'||l.uhr==='gross')&&jetzt-titelUm<12000);

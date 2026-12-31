@@ -466,6 +466,10 @@ async def test_fernseher(hass, geraet, hass_ws_client, hass_client_no_auth):
     for schlecht in ({"moment_datum": "3.5.2027"}, {"moment_zeit": "25:00"}, {"moment_text": "x" * 61}):
         assert not (await frage(set=schlecht))["success"]
     assert (await frage(preview_clock=True))["success"]
+    assert not z.tv.kurz()["online"] and "code" not in await (await tv.get("/leskatv/daten", headers=kopf)).json()
+    for was, soll in (("uhr", "uhr"), ("text", "text"), ("text", "")):  # wechseln, noch einmal blendet aus
+        assert (await frage(show=was))["success"] and z.tv.kurz() == {"online": True, "zeig": soll}
+        assert (await (await tv.get("/leskatv/daten", headers=kopf)).json())["zeig"] == soll
     r = await (await tv.get("/leskatv/daten", headers=kopf)).json()
     ort = dt_util.now().replace(tzinfo=dt_util.UTC).timestamp() * 1000
     assert r["probe_uhr"] == 1 and abs(r["now"] + r["wall"] - ort) < 3000

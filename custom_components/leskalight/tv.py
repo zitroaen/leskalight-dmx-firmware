@@ -88,6 +88,7 @@ class Fernseher:
         self._startet = self._voll = False
         self.probe = 0  # zählt, wie oft der Schriftzug zur Probe gezeigt werden soll
         self.probe_uhr = 0  # dasselbe für Mitternacht
+        self._zeig: tuple[str, float] = ("", 0.0)  # spontan eingeblendet: was und bis wann
         self._fehler = ""
 
     @property
@@ -95,6 +96,24 @@ class Fernseher:
         """Was der Fernseher zeigt."""
         silvester = dt_util.now() - timedelta(days=1)  # am Neujahrstag selbst gilt noch dieser
         return VORGABE | {"moment_datum": f"{silvester.year + 1}-01-01"} | self._z.merk.get("tv", {})
+
+    @property
+    def zeig(self) -> str:
+        """Was gerade spontan eingeblendet ist: text, uhr oder nichts."""
+        return self._zeig[0] if time.monotonic() < self._zeig[1] else ""
+
+    def kurz(self) -> dict[str, Any]:
+        """Für die Knöpfe im Lichtpult."""
+        jetzt = time.monotonic()
+        return {"online": any(jetzt - um < 6 for um in self._da.values()), "zeig": self.zeig}
+
+    def zeige(self, was: str) -> None:
+        """Schriftzug oder riesige Uhr kurz einblenden. Noch einmal derselbe Knopf blendet wieder aus."""
+        e = self.einstellung
+        if was == "text" and not (e["schluss_klein"] or e["schluss_gross"]):
+            raise HomeAssistantError("Trag zuerst einen Schriftzug ein (Fernseher-Symbol)")
+        dauer = 12.0 if was == "uhr" else e["schluss_dauer"] + 1.5
+        self._zeig = ("", 0.0) if self.zeig == was else (was, time.monotonic() + dauer)
 
     def _raeume_auf(self) -> None:
         jetzt = time.monotonic()
@@ -229,7 +248,7 @@ class Fernseher:
     async def daten(self, seit: int, strom: int, text: int) -> dict[str, Any]:
         """Alles für die nächsten Bilder. Zeiten in Millisekunden der eigenen Uhr."""
         z = self._z
-        d: dict[str, Any] = {"set": self.einstellung, "music": z.musik.stand(), "stream": z.strom_nr, "probe": self.probe, "probe_uhr": self.probe_uhr}
+        d: dict[str, Any] = {"set": self.einstellung, "music": z.musik.stand(), "stream": z.strom_nr, "probe": self.probe, "probe_uhr": self.probe_uhr, "zeig": self.zeig}
         try:
             live = await z.live_jetzt()
             d |= {k: live[k] for k in ("beat", "bpm", "blackout", "part", "energy", "cover") if k in live}

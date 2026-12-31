@@ -32,7 +32,7 @@ svg{width:1.6rem;height:1.6rem;fill:currentColor;display:block;margin:auto}
 .wahl[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--akz);background:#3a3320}
 .tempo{grid-column:span 2}.mitnebel .tempo{grid-column:auto}.show.start{background:var(--akz);color:#1d1400}.show.start small{color:inherit}.dunkel{color:#ff8c81;box-shadow:inset 0 0 0 2px #ff5b4d80}
 .tempo b{font-size:1.7rem;line-height:1;font-variant-numeric:tabular-nums;display:block}.tempo.schlag{box-shadow:inset 0 0 0 2px var(--akz)}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.35rem}.seg button{color:var(--leise);padding:.3rem}.seg button[aria-pressed=true]{color:var(--text);font-weight:650}
+.fern[hidden]{display:none}.fern button{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.4rem;color:var(--text)}.fern svg{width:1.4rem;margin:0;flex:none}.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.35rem}.seg button{color:var(--leise);padding:.3rem}.seg button[aria-pressed=true]{color:var(--text);font-weight:650}
 .looks{flex:1;min-height:0;overflow-y:auto;background:var(--karte);border-radius:1rem;padding:.7rem;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 h2{font-size:.92rem;font-weight:600;color:var(--leise);margin:.9rem 0 .4rem}h2:first-child{margin-top:0}
 .gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr));gap:.45rem}.gitter button{padding:.35rem .5rem;font-size:.95rem;line-height:1.2;min-height:3.1rem}
@@ -66,7 +66,7 @@ class Lichtpult extends HTMLElement{
     while(this.da!==false){try{const d=await this.ruf({type:'leskalight/live',all:true});this.rig=d.rig;this.show=d.show;this.nimm(d);this.baue();let g=false;try{g=localStorage.getItem('leskalight_gast')==='1'}catch(e){}if(g)this.musikseite(true);break}catch(e){this.netz.textContent=e.message||'Keine Verbindung';await new Promise(r=>setTimeout(r,2000))}}
     this.runde()}
   nimm(d){const s=d.live,LEER=a=>({id:a[0],dim:a[1],r:a[2],g:a[3],b:a[4],uv:a[5],strobe:a[6],rot:a[7],pan:a[8],tilt:a[9],fx:a[10]||'none',fxSec:a[11]||2,sparkle:a[12]||0});
-    s.out=s.out.map(LEER);s.um=performance.now();this.st=s;this.mu=d.music;this.muUm=performance.now();if(this.b)this.b.zeige(this.rig,s)}
+    s.out=s.out.map(LEER);s.um=performance.now();this.st=s;this.mu=d.music;this.tv=d.tv||{};this.muUm=performance.now();if(this.b)this.b.zeige(this.rig,s)}
   async runde(){const nr=this.nr=(this.nr||0)+1;let n=0;
     while(this.da&&nr===this.nr){
       if(!document.hidden&&!this.sendet&&!this.offen.length&&Date.now()-this.zuletzt>250){const t0=Date.now();
@@ -181,6 +181,9 @@ class Lichtpult extends HTMLElement{
     const weiter=h('button',{onclick:()=>this.sende({next:true})},'Nächster Look',h('small',{},'auf dem Schlag'));this.schau(()=>weiter.disabled=S().mode!=='auto');
     const laeuft=()=>S().mode==='auto',lauft=h('small'),show=h('button',{class:'show',onclick:()=>{const m=laeuft()?'off':'auto';S().mode=m;this.sende({mode:m});this.frisch()}},h('span'),lauft);this.schau(()=>{show.firstChild.textContent=laeuft()?'Show stoppen':'Show starten';lauft.textContent=laeuft()?'Musik läuft weiter':'Automatik an';show.classList.toggle('start',!laeuft())});
     const nebel=this.rig.types.some(t=>t.role==='fog'&&this.rig.fixtures.some(f=>f.type===t.id))&&h('button',{onclick:()=>this.sende({smoke:3})},'Nebel',h('small',{},'3 Sekunden'));
+    // Spontan auf den Fernseher, nur sichtbar, wenn er laeuft. Noch ein Tipp blendet wieder aus
+    const fern=h('div',{class:'seg fern',role:'group','aria-label':'Kurz auf den Fernseher'},[['text','Schriftzug zeigen'],['uhr','Uhr zeigen']].map(([w,t])=>{const b=h('button',{class:'wahl',onclick:async()=>{this.tv.zeig=this.tv.zeig===w?'':w;this.frisch();try{await this.ruf({type:'leskalight/tv',show:w})}catch(e){this.netz.textContent=e.message;setTimeout(()=>this.netz.textContent='',4000)}}},svg(ZEICHEN.tv),t);this.schau(()=>b.setAttribute('aria-pressed',this.tv.zeig===w));return b}));
+    this.schau(()=>fern.hidden=!this.tv.online);
     const energie=h('div',{class:'seg',role:'group','aria-label':'Energie'},[['calm','Ruhig'],['auto','Automatisch'],['full','Voll']].map(([w,t])=>{const b=h('button',{class:'wahl',onclick:()=>this.setze({energy:w})},t);this.schau(()=>b.setAttribute('aria-pressed',S().set.energy===w));return b}));
     const look=c=>{const b=h('button',{class:'wahl',onclick:()=>{S().cue=c;S().mode='auto';this.sende({cue:c});this.frisch()}},c);this.schau(()=>b.setAttribute('aria-pressed',S().mode==='auto'&&S().cue===c));return b};
     const drin=new Set(Object.values(this.show.sections).flat()),extra=this.show.cues.filter((c,i)=>!drin.has(i));
@@ -191,7 +194,7 @@ class Lichtpult extends HTMLElement{
     this.wurzel.replaceChildren(
       h('div',{class:'buehne'},this.b.element,this.text=h('div',{class:'text',hidden:true}),h('div',{class:'oben'},h('div',{},cue,info),h('button',{'aria-label':'Musik wünschen',onclick:()=>this.musikseite(true)},svg(ZEICHEN.note)),h('button',{'aria-label':'Raumlicht',onclick:()=>this.raumlicht()},svg(ZEICHEN.lampe)),h('button',{'aria-label':'Fernseher',onclick:()=>this.fernseher()},svg(ZEICHEN.tv)),voll,this.menue),this.netz,puls),
       h('div',{class:'lied'},bild,h('div',{},titel,wer,kommt,h('div',{class:'lauf'},ist,h('div',{},lauf),soll)),h('div',{class:'knoepfe'},musik)),
-      h('div',{class:'tasten'},h('div',{class:'pads'+(nebel?' mitnebel':'')},dunkel,this.halte('Blitz','halten','flash'),this.halte('Strobe','halten','strobe'),weiter,steht,ruhe,tippe,nebel,show),energie,looks),
+      h('div',{class:'tasten'},h('div',{class:'pads'+(nebel?' mitnebel':'')},dunkel,this.halte('Blitz','halten','flash'),this.halte('Strobe','halten','strobe'),weiter,steht,ruhe,tippe,nebel,show),fern,energie,looks),
       this.fader('licht','Licht',()=>Math.round(S().set.master*100),v=>{S().set.master=v/100;this.sende({set:{master:v/100}})}),
       this.fader('musik','Musik',()=>M()&&M().volume,(()=>{let uhr,z=0;return v=>{if(M())M().volume=v;clearTimeout(uhr);const los=()=>{z=Date.now();this.spiele('volume',v)};Date.now()-z>250?los():uhr=setTimeout(los,250)}})()));
     looks.scrollTop=rollen;this.b.starte();this.textKey=this.textStand=null;this.schau(()=>this.singe());
