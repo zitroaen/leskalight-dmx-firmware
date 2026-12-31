@@ -37,6 +37,10 @@ Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffne
 
 In der Rig-Datei kann `room` den Raum beschreiben, in Metern (x nach rechts, y nach oben, z von der Bühnenwand in den Raum): `box` `[xmin, xmax, Höhe, hinten, vorne]`, `view` `[x, y, z, Abstand, Drehung, Neigung]` und `lines` als Linienzüge für Wände und Möbel. Lichterketten bekommen mit `path` ihren Verlauf als Liste von Punkten.
 
+## Raumlicht
+
+Über das Lampen-Symbol im Lichtpult leuchten Zimmerlampen aus Home Assistant in den Farben der Show mit, auch über Matter und Thread. Sie blenden bei einem neuen Look über, höchstens alle sechs Sekunden und eine Lampe nach der anderen, damit das Funknetz frei bleibt. Endet die Show, bekommen sie ihren alten Zustand zurück.
+
 ## Fernseher
 
 Zeigt Cover, Songtext und eine Visualisierung in den Farben der Lampen. Läuft auch im Browser älterer LG-Fernseher (webOS 3). Eingestellt wird alles im Lichtpult über das Fernseher-Symbol.

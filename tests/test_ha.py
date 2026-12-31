@@ -494,3 +494,54 @@ async def test_fernseher(hass, geraet, hass_ws_client, hass_client_no_auth):
     assert (await frage(run=False))["success"] and befehle[1].data["payload"] == {"id": "com.webos.app.browser"}
     assert (await frage(forget=True))["result"]["paired"] == 0
     assert "code" in await (await tv.get("/leskatv/daten", headers=kopf)).json()
+
+
+async def test_raumlicht(hass, geraet, hass_ws_client, monkeypatch):
+    """Zimmerlampen folgen den Looks langsam, werden beim Blackout dunkel und danach wieder wie vorher."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from custom_components.leskalight import raumlicht as rl
+
+    monkeypatch.setattr(rl, "PAUSE", 0)
+    monkeypatch.setattr(rl, "ABSTAND", 0.8)
+    farbe = {"supported_color_modes": ["color_temp", "xy"], "supported_features": 32}
+    hass.states.async_set("light.a", "on", farbe | {"brightness": 90, "color_mode": "color_temp", "color_temp_kelvin": 2700})
+    hass.states.async_set("light.b", "off", farbe)
+    hass.states.async_set("light.weg", "unavailable", farbe)
+    e = await richte_ein(hass, geraet)
+    an, aus = async_mock_service(hass, "light", "turn_on"), async_mock_service(hass, "light", "turn_off")
+    assert not rl._farbig(hass.states.get("light.a"), "matter") and rl._farbig(hass.states.get("light.a"), "hue")
+    z = e.runtime_data
+    live = {"mode": "auto", "cue": "Welle", "pal": "P", "part": "groove", "album": False, "blackout": False, "set": {"master": 1}}
+    monkeypatch.setattr(type(z), "frischester_stand", lambda s: dict(live))
+    z.show = z.show | {"palettes": [{"name": "P", "colors": ["#ff0000", "#0000ff", "#ffffff"]}]}
+    ws = await hass_ws_client(hass)
+
+    async def frage(**d):
+        await ws.send_json_auto_id({"type": "leskalight/room"} | d)
+        return await ws.receive_json()
+
+    r = (await frage())["result"]
+    assert {x["id"] for x in r["lights"]} == {"light.a", "light.b"} and not r["set"]["an"] and not an
+    assert not (await frage(set={"lampen": ["switch.x"]}))["success"]
+    await frage(set={"lampen": ["light.a", "light.b", "light.weg"], "helligkeit": 50, "an": True})
+    await asyncio.sleep(0.3)
+    assert [c.data["entity_id"] for c in an] == ["light.a", "light.b"]
+    assert {tuple(c.data["rgb_color"]) for c in an} == {(255, 0, 0), (0, 0, 255)} and an[0].data["brightness_pct"] == 40 and an[0].data["transition"] == 2.5
+    # Neuer Look: erst nach dem Mindestabstand, auch wenn er sich mehrfach ändert
+    for name in ("Kreise", "Cancan", "Schwenk"):
+        live["cue"] = name
+        await asyncio.sleep(0.1)
+    assert len(an) == 2
+    await asyncio.sleep(1.4)
+    assert len(an) == 4
+    live["blackout"] = True
+    await asyncio.sleep(0.7)
+    assert [c.data["entity_id"] for c in aus] == ["light.a", "light.b"]
+    live["blackout"] = False
+    await asyncio.sleep(0.7)
+    assert len(an) == 6
+    live["mode"] = "off"
+    await asyncio.sleep(0.7)
+    assert an[-1].data == {"entity_id": "light.a", "brightness": 90, "color_temp_kelvin": 2700} and aus[-1].data == {"entity_id": "light.b"}
+    assert not z.merk["raum_vorher"]

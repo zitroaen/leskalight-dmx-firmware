@@ -24,6 +24,7 @@ from yarl import URL
 from .const import BASS_BINS, CONF_IDENTITY, DOMAIN, SENDSPIN_PORT, UDP_PORT
 from .geraet import Geraet, GeraetFehler
 from .musik import STILLE, Bild, Fahrplan, einwuerfe, lichtfarben, textzeilen
+from .raumlicht import Raumlicht
 from .sendezeit import Sendezeit, jetzt_us, verbinde
 from .sendspin import Verbindung
 from .songtext import suche as suche_songtext
@@ -84,6 +85,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._pause_seit = 0
         self.musik = Spieler(self)
         self.tv = Fernseher(self)
+        self.raum = Raumlicht(self)
         self.strom_nr = 1  # zählt Sprünge, damit der Fernseher Altes verwirft
         self._live: tuple[float, dict[str, Any]] = (0.0, {})
         self._live_schloss = asyncio.Lock()
@@ -110,6 +112,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
             self._aufgaben.append(eintrag.async_create_background_task(self.hass, self.verbindung.laufe(), "leskalight sendspin"))
         self._aufgaben.append(eintrag.async_create_background_task(self.hass, self._sende(), "leskalight fahrplan"))
         self._aufgaben.append(eintrag.async_create_background_task(self.hass, self._folge(), "leskalight folgen"))
+        self._aufgaben.append(eintrag.async_create_background_task(self.hass, self.raum.laufe(), "leskalight raumlicht"))
 
     async def stoppe(self) -> None:
         """Verbindungen schließen."""
@@ -273,6 +276,10 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
             alter = self.hass.loop.time() - self._live[0]
             d = self._live[1]
             return d | {"beat": d["beat"] + alter * d["bpm"] / 60} if "beat" in d else d
+
+    def frischester_stand(self) -> dict[str, Any]:
+        """Letzter bekannter Stand, ohne das Gerät noch einmal zu fragen."""
+        return self._live[1] if self.hass.loop.time() - self._live[0] < 2 else self.data or {}
 
     async def befehl(self, **daten: Any) -> None:
         """Anweisung ans Gerät, danach gleich den neuen Stand holen."""

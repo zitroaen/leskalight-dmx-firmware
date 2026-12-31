@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
 from .geraet import GeraetFehler
+from .raumlicht import EINSTELLUNG as RAUM
 from .tv import EINSTELLUNG, Daten, Seite
 
 _LOGGER = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ PFAD = "leskalight-pult"
 
 async def melde_an(hass: HomeAssistant) -> None:
     """Seite und Befehle anmelden."""
-    for befehl in (ws_live, ws_send, ws_music, ws_lyrics, ws_tv):
+    for befehl in (ws_live, ws_send, ws_music, ws_lyrics, ws_tv, ws_room):
         websocket_api.async_register_command(hass, befehl)
     if "frontend" not in hass.config.components:
         return
@@ -164,5 +165,19 @@ async def ws_tv(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             else:
                 await tv.beende(hass)
         return tv.stand(hass)
+
+    await _antworte(connection, msg["id"], tu())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/room", vol.Optional("set"): RAUM})
+@websocket_api.async_response
+async def ws_room(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Zimmerlampen, die mitleuchten."""
+
+    async def tu() -> dict[str, Any]:
+        raum = _zentrale(hass).raum
+        if "set" in msg:
+            await raum.stelle(msg["set"])
+        return raum.auswahl()
 
     await _antworte(connection, msg["id"], tu())
