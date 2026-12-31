@@ -29,7 +29,7 @@ Voraussetzung: Home Assistant ab 2026.10, Music Assistant ab 2.10.7. Aktionen: `
 
 ## Lichtpult fürs iPad
 
-In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blackout, Blitz, Strobe, Looks, Farben, Tempo, Licht- und Musikregler, Titel überspringen oder ausblenden, Karaoke mit Songtext.
+In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blackout, Blitz, Strobe, Looks, Farben, Tempo, Licht- und Musikregler, Titel überspringen, Karaoke mit Songtext.
 
 Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffnen, einmal anmelden, dann Teilen → „Zum Home-Bildschirm“.
 
@@ -53,7 +53,7 @@ Zeigt Cover, Songtext und eine Visualisierung in den Farben der Lampen. Läuft a
 
 - **Vom iPad starten:** Den Fernseher in Home Assistant als „LG webOS TV“ einrichten, dann im Lichtpult „Auf dem Fernseher starten“.
 - **Von Hand:** Am Fernseher `http://<IP von Home Assistant>:8123/leskatv` öffnen und den angezeigten Code im Lichtpult bestätigen.
-- **Uhr:** Klein unten rechts oder groß als eigene Anzeige, jeweils mit Datum. Zu einem Zeitpunkt nach Wahl (Datum und Uhrzeit oder jeden Tag) wird sie 1 bis 10 Minuten vorher riesig, mit Sekunden. Ab dem Zeitpunkt steht drei Minuten lang ein eigener Text darüber. „Auf dem Fernseher testen“ spielt die Sekunden um den Zeitpunkt vor. Die Zeit kommt von Home Assistant.
+- **Uhr:** Klein unten rechts oder groß als eigene Anzeige, jeweils mit Datum. Zu einem Zeitpunkt nach Wahl (Datum und Uhrzeit oder jeden Tag) wird sie 1 bis 10 Minuten vorher riesig, mit Sekunden. Ab dem Zeitpunkt steht ein eigener Text darüber, die Dauer ist einstellbar (1 bis 30 Minuten). „Auf dem Fernseher testen“ spielt die Sekunden um den Zeitpunkt vor. Die Zeit kommt von Home Assistant.
 
 ## Update installieren
 

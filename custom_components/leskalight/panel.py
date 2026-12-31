@@ -125,7 +125,7 @@ async def ws_send(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/music",
-        vol.Required("action"): vol.In(["next", "fade_next", "previous", "play_pause", "volume", "crossfade"]),
+        vol.Required("action"): vol.In(["next", "previous", "play_pause", "volume", "crossfade"]),
         vol.Optional("value"): vol.Any(bool, vol.All(vol.Coerce(int), vol.Range(0, 100))),
     }
 )

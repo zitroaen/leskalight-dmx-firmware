@@ -368,8 +368,7 @@ def test_buehne_aktuell():
 
 
 async def test_lichtpult(hass, geraet, hass_ws_client, monkeypatch):
-    """Befehle fürs Lichtpult: Stand, Licht, Musik mit Ausblenden, Songtext."""
-    from custom_components.leskalight import spieler as sp
+    """Befehle fürs Lichtpult: Stand, Licht, Musik, Songtext."""
 
     e = await richte_ein(hass, geraet)
     z = e.runtime_data
@@ -413,15 +412,12 @@ async def test_lichtpult(hass, geraet, hass_ws_client, monkeypatch):
 
     mass = SimpleNamespace(players=Players(alle), player_queues=Schlangen())
     monkeypatch.setattr(type(z), "mass", property(lambda s: mass))
-    monkeypatch.setattr(sp, "AB", 0.3)
-    monkeypatch.setattr(sp, "AUF", 0.3)
     z.folgt = "w"
     z.liedtext = {"key": 7, "lines": [(1000, "Zeile")], "plain": None}
     m = (await frage(type="leskalight/live"))["result"]["music"]
     assert m["title"] == "A" and m["next"] == "C - D" and m["volume"] == 30 and m["elapsed"] == 12 and m["karaoke"] == "sync"
     assert (await frage(type="leskalight/lyrics"))["result"]["lines"] == [[1000, "Zeile"]]
-    assert (await frage(type="leskalight/music", action="fade_next"))["success"]
-    assert wege == [("q", 0)] and laut[-2:] == [("w", 40), ("k", 20)] and not z.musik.blendet
+    assert (await frage(type="leskalight/music", action="next"))["success"] and wege == [("q", 40)] and not laut
     assert (await frage(type="leskalight/music", action="volume", value=60))["success"] and laut[-2:] == [("w", 80), ("k", 40)]
     assert (await frage(type="leskalight/music", action="crossfade", value=True))["success"] and Schlangen.s.crossfade_enabled
 
@@ -465,7 +461,7 @@ async def test_fernseher(hass, geraet, hass_ws_client, hass_client_no_auth):
     assert (await frage(set={"schluss_gross": "Prosit 2027!", "schluss_dauer": 8}))["result"]["set"]["schluss_dauer"] == 8
     assert not (await frage(set={"schluss_gross": "x" * 61}))["success"] and (await frage(preview=True))["success"] and z.tv.probe == 1
     assert (await frage(set={"inhalt": "uhr", "uhr": True, "mitternacht": 10}))["result"]["set"]["mitternacht"] == 10 and not (await frage(set={"mitternacht": 7}))["success"]
-    for gut in ({"moment_datum": "2027-05-03", "moment_zeit": "18:30", "moment_text": "Alles Gute!"}, {"moment_datum": ""}):
+    for gut in ({"moment_datum": "2027-05-03", "moment_zeit": "18:30", "moment_text": "Alles Gute!", "moment_nachher": 15}, {"moment_datum": ""}):
         assert (await frage(set=gut))["result"]["set"].items() >= gut.items()
     for schlecht in ({"moment_datum": "3.5.2027"}, {"moment_zeit": "25:00"}, {"moment_text": "x" * 61}):
         assert not (await frage(set=schlecht))["success"]

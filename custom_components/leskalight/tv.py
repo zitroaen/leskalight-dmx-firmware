@@ -46,6 +46,7 @@ EINSTELLUNG = vol.Schema(
         vol.Optional("mitternacht"): vol.All(vol.Coerce(int), vol.In((0, 1, 2, 5, 10))),  # so viele Minuten vor dem Zeitpunkt wird sie riesig
         vol.Optional("moment_datum"): vol.Any("", vol.All(str, vol.Datetime("%Y-%m-%d"))),  # leer: jeden Tag
         vol.Optional("moment_zeit"): vol.All(str, vol.Datetime("%H:%M")),
+        vol.Optional("moment_nachher"): vol.All(vol.Coerce(int), vol.In((1, 3, 5, 10, 15, 30))),  # Minuten
         vol.Optional("moment_text"): vol.All(str, vol.Length(max=60)),
         # Schriftzug, wenn der Songtext zu Ende ist und die Musik noch läuft
         vol.Optional("schluss"): bool,
@@ -54,7 +55,7 @@ EINSTELLUNG = vol.Schema(
         vol.Optional("schluss_dauer"): vol.All(vol.Coerce(int), vol.Range(3, 30)),
     }
 )
-VORGABE = {"inhalt": "auto", "visual": "wechsel", "staerke": 75, "bewegung": "normal", "farben": "lampen", "schrift": "normal", "uhr": False, "mitternacht": 5, "moment_zeit": "00:00", "moment_text": "Ein frohes neues Jahr", "schluss": True, "schluss_klein": "Proudly supported by", "schluss_gross": "LeskaLight.", "schluss_dauer": 5}
+VORGABE = {"inhalt": "auto", "visual": "wechsel", "staerke": 75, "bewegung": "normal", "farben": "lampen", "schrift": "normal", "uhr": False, "mitternacht": 5, "moment_zeit": "00:00", "moment_nachher": 3, "moment_text": "Ein frohes neues Jahr", "schluss": True, "schluss_klein": "Proudly supported by", "schluss_gross": "LeskaLight.", "schluss_dauer": 5}
 WARTEZEIT, VORAUS = 600, 3_000_000
 BROWSER, AUS = "com.webos.app.browser", ("off", "unavailable", "unknown")
 

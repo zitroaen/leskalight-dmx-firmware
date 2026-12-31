@@ -202,11 +202,12 @@ function lies(jetzt){
   return{m:m,art:art,visual:v,karaoke:karaoke,ende:ende,uhr:uhrJetzt}}
 // ---------- Uhr ----------
 var TAGE=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],MONATE=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],TAG=86400000;
-var VOR=12000,NACH=11000,DANACH=180000;                      // Probe: 12 s vor bis 11 s nach dem Zeitpunkt. Echt bleibt sie drei Minuten stehen
+var VOR=12000,NACH=11000,DANACH=180000;                      // Probe: 12 s vor bis 11 s nach dem Zeitpunkt. Wie lange sie echt stehen bleibt, ist einstellbar
 var ziel=0,probeU=null,uhrAb=-1e9,sprung=0,uhrArt='',uhrWeg=0,uhrSek=-1;
 function zwei(n){return(n<10?'0':'')+n}
 // Der eingestellte Zeitpunkt in Ortszeit. Ohne Datum gilt er jeden Tag
 function zeitpunkt(S,t){
+  DANACH=(S.moment_nachher||3)*60000;
   var q=(S.moment_zeit||'00:00').split(':'),e=(q[0]*60+ +q[1])*60000,p=S.moment_datum?S.moment_datum.split('-'):null;
   if(p)ziel=Date.UTC(+p[0],p[1]-1,+p[2])+e;
   else if(uhr()-uhrAb>=VOR+NACH){ziel=Math.floor(t/TAG)*TAG+e;if(ziel-TAG+DANACH>t)ziel-=TAG;else if(ziel+DANACH<=t)ziel+=TAG}

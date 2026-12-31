@@ -1,4 +1,4 @@
-"""Musik für das Lichtpult: was läuft, was kommt, weiter, überblenden. Läuft über Music Assistant."""
+"""Musik für das Lichtpult: was läuft, was kommt, weiter, Lautstärke. Läuft über Music Assistant."""
 
 from __future__ import annotations
 
@@ -8,8 +8,6 @@ from typing import Any
 
 from homeassistant.exceptions import HomeAssistantError
 
-AB, AUF, STUFE = 2.5, 1.5, 0.15  # Sekunden
-
 
 class Spieler:
     """Bedient den Player, zu dessen Musik die Show läuft."""
@@ -17,7 +15,6 @@ class Spieler:
     def __init__(self, zentrale: Any) -> None:
         self._z = zentrale
         self._zuletzt: str | None = None
-        self.blendet = False
 
     def _player(self) -> Any | None:
         if (m := self._z.mass) is None:
@@ -71,7 +68,6 @@ class Spieler:
             "next": self._danach(s) or getattr(kommt, "name", None),
             "crossfade": getattr(s, "crossfade_enabled", None),
             "volume": round(sum(x.volume_level for x in toene) / len(toene)) if toene else None,
-            "fading": self.blendet,
         }
 
     async def tu(self, was: str, wert: Any = None) -> None:
@@ -79,9 +75,7 @@ class Spieler:
         if (p := self._player()) is None or (s := self._schlange(p)) is None:
             raise HomeAssistantError("Gerade läuft nichts über Music Assistant")
         m = self._z.mass
-        if was == "fade_next":
-            await self._blende(m, p, s)
-        elif was == "volume":
+        if was == "volume":
             await self._lautstaerke(m, p, int(wert))
         elif was == "crossfade":
             await m.player_queues.crossfade(s.queue_id, bool(wert))
@@ -95,31 +89,3 @@ class Spieler:
             return
         jetzt = sum(x.volume_level for x in toene) / len(toene)
         await asyncio.gather(*(m.players.volume_set(x.player_id, min(100, round(x.volume_level * ziel / jetzt) if jetzt else ziel)) for x in toene))
-
-    async def _blende(self, m: Any, p: Any, s: Any) -> None:
-        """Leiser werden, zum nächsten Titel springen, wieder lauter. Die Lautstärke ist danach wie vorher."""
-        if self.blendet:
-            return
-        vorher = {x.player_id: x.volume_level for x in self._toene(p)}
-        self.blendet = True
-
-        async def stelle(anteil: float) -> None:
-            await asyncio.gather(*(m.players.volume_set(i, round(v * anteil)) for i, v in vorher.items()), return_exceptions=True)
-
-        async def rampe(von: float, bis: float, dauer: float) -> None:
-            n = max(1, round(dauer / STUFE))
-            for i in range(1, n + 1):
-                await asyncio.gather(stelle((von + (bis - von) * i / n) ** 1.5), asyncio.sleep(STUFE))
-
-        try:
-            await rampe(1, 0, AB)
-            alt = getattr(p.current_media, "title", None)
-            await m.player_queues.next(s.queue_id)
-            for _ in range(30):  # bis der neue Titel gemeldet wird
-                await asyncio.sleep(0.1)
-                if (q := m.players.get(p.player_id)) and getattr(q.current_media, "title", None) != alt:
-                    break
-            await rampe(0, 1, AUF)
-        finally:
-            await stelle(1)
-            self.blendet = False
