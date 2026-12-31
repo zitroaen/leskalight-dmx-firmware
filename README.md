@@ -39,7 +39,7 @@ In der Rig-Datei kann `room` den Raum beschreiben, in Metern (x nach rechts, y n
 
 ## Musikwünsche
 
-Über das Notensymbol im Lichtpult lässt sich Musik suchen und mit einem Tipp wünschen. Wünsche stehen direkt nach dem laufenden Lied, neue kommen hinter die bisherigen und vor den Rest der Playlist, oder auf Wunsch als Nächstes. Umsortiert wird am Griff rechts. Sofort spielen oder die Warteschlange ersetzen geht nur über das Menü und mit Nachfrage.
+Über das Notensymbol im Lichtpult lässt sich Musik suchen und mit einem Tipp wünschen. Wünsche stehen direkt nach dem laufenden Lied, neue kommen hinter die bisherigen und vor den Rest der Playlist, oder auf Wunsch als Nächstes. Umsortiert wird am Griff rechts. Sofort spielen oder die Warteschlange ersetzen geht nur über das Menü und mit Nachfrage. Die Lautstärke lässt sich dort direkt einstellen. „Neue Playlists holen“ startet den Abgleich in Music Assistant sofort, sonst läuft er dort nur einmal am Tag. Das geht nur mit einem Administrator-Konto.
 
 Das Schloss oben rechts schaltet den Gästemodus ein: Dann gibt es nur noch die Musikseite, ohne Licht, Pause und Lautstärke. Zum Beenden das Schloss zwei Sekunden halten.
 

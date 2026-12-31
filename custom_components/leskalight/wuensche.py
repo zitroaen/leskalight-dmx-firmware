@@ -119,11 +119,11 @@ class Wuensche:
         """Anregungen, solange noch nichts gesucht wird."""
         m, listen = self._mass(), []
         try:
-            listen = await m.music.get_library_playlists(limit=18, sort_field="last_played", sort_direction="desc")
+            listen = await m.music.get_library_playlists(limit=60, sort_field="last_played", sort_direction="desc")
         except Exception as err:  # noqa: BLE001 - ältere Server kennen die Sortierung nicht
             _LOGGER.debug("Playlists: %s", err)
             with contextlib.suppress(Exception):
-                listen = await m.music.get_library_playlists(limit=18)
+                listen = await m.music.get_library_playlists(limit=60)
         # Music Assistant legt selbst Listen wie „500 Random tracks“ an, die helfen Gästen nicht
         return {"playlists": [self._titel(x) for x in listen if not self._eingebaut(x)]}
 
@@ -180,6 +180,7 @@ class Wuensche:
         self.danach = (lauf.queue_item_id, kommt.name) if lauf and kommt else None
         return {
             "player": s.display_name,
+            "volume": self._z.musik.laut(),
             "playing": str(getattr(s.state, "value", s.state)) == "playing",
             "current": next((zeile(i, q) for i, q in reihe if i == jetzt), None),
             "elapsed": s.corrected_elapsed_time,

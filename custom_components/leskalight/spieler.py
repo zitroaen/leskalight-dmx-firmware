@@ -44,6 +44,11 @@ class Spieler:
         alle = [p, *(self._z.mass.players.get(i) for i in p.group_members if i != p.player_id)]
         return [x for x in alle if x is not None and getattr(x, "volume_level", None) is not None]
 
+    def laut(self) -> int | None:
+        """Mittlere Lautstärke der Gruppe."""
+        toene = self._toene(p) if (p := self._player()) else []
+        return round(sum(x.volume_level for x in toene) / len(toene)) if toene else None
+
     def _bild(self, was: Any) -> str | None:
         with contextlib.suppress(Exception):
             return self._z.mass.get_media_item_image_url(was, size=512)
@@ -53,7 +58,7 @@ class Spieler:
         """Für die Anzeige. None ohne Player."""
         if (p := self._player()) is None:
             return None
-        s, media, toene = self._schlange(p), p.current_media, self._toene(p)
+        s, media = self._schlange(p), p.current_media
         kommt = getattr(s, "next_item", None)
         return {
             "player": p.name,
@@ -67,7 +72,7 @@ class Spieler:
             "karaoke": "sync" if t["lines"] else "plain" if t["plain"] else None,
             "next": self._danach(s) or getattr(kommt, "name", None),
             "crossfade": getattr(s, "crossfade_enabled", None),
-            "volume": round(sum(x.volume_level for x in toene) / len(toene)) if toene else None,
+            "volume": self.laut(),
         }
 
     async def tu(self, was: str, wert: Any = None) -> None:
