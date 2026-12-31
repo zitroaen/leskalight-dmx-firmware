@@ -139,8 +139,11 @@ function lies(jetzt){
   var v=d?d.set.visual:'nebel';if(v==='wechsel'){if(jetzt-seitWahl>45000){seitWahl=jetzt;wahl=REIHE[(REIHE.indexOf(wahl)+1)%REIHE.length]}v=wahl}
   var titel=m?m.title+'|'+m.artist:'';if(titel!==letzterTitel){letzterTitel=titel;titelUm=jetzt}
   return{m:m,art:art,visual:v,karaoke:karaoke}}
+// Blackout macht auch den Fernseher schwarz, aber nur kurz: Ist das Licht laenger aus, soll er nicht defekt wirken
+var aus=null;
+function schwarz(jetzt){var b=!!(d&&d.blackout);if(d&&aus===null)aus=b?-1e9:0;if(d&&!b)aus=0;else if(b&&aus===0)aus=jetzt;return b&&jetzt-aus<15000}
 function zeige(l,jetzt){
-  var m=l.m;var k=(l.art==='cover'?'lage an':'lage')+(l.visual==='kreis'?' rund':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),!!(d&&d.blackout));
+  var m=l.m;var k=(l.art==='cover'?'lage an':'lage')+(l.visual==='kreis'?' rund':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),schwarz(jetzt));
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
   an($('klein'),!!(m&&m.title)&&(l.art==='karaoke'||l.art==='visual'&&jetzt-titelUm<12000));
   if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),m.next?'Danach: '+m.next:'')}
@@ -165,7 +168,7 @@ function male(){
   (window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(f){setTimeout(f,33)})(male);
   if(jetzt-vorher<25)return;vorher=jetzt;                  // rund 30 Bilder je Sekunde schont den Fernseher
   hoere(jetzt,dt);var l=lies(jetzt);zeige(l,jetzt);
-  g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);if(d&&d.blackout)return;
+  g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);if(schwarz(jetzt))return;
   g.globalAlpha=l.art==='karaoke'?.5:l.art==='cover'?.75:1;
   if(l.visual==='kreis'){var vh=H/100;l.art==='cover'?BILD.kreis(.08*W+31*vh,H/2,29*vh,.32):BILD.kreis(W/2,H/2,H*.24)}
   else BILD[l.visual]();g.globalAlpha=1}
