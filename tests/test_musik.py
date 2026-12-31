@@ -102,3 +102,31 @@ def test_takt_aus_dem_spektrum():
 
 def test_karaoke_zeilen():
     assert textzeilen("[ar:x]\n[00:12.50]Hallo <00:13.00>Welt\n[00:20.1][00:05]La la\n[00:15.00]\nohne Zeit") == [(5000, "La la"), (12500, "Hallo Welt"), (15000, ""), (20100, "La la")]
+
+
+async def test_songtext_suche(socket_enabled):
+    """Findet Texte trotz Zusätzen im Titel und nimmt nur Fassungen mit passender Länge."""
+    from aiohttp import ClientSession, web
+    from aiohttp.test_utils import TestServer
+
+    from custom_components.leskalight import songtext
+
+    gefragt = []
+
+    async def antwort(r):
+        gefragt.append(r.query["track_name"])
+        if r.query["track_name"] != "Lied":
+            return web.json_response([])
+        return web.json_response([{"duration": 199, "syncedLyrics": "falsch"}, {"duration": 180, "syncedLyrics": None}, {"duration": 181.0, "syncedLyrics": "nah"}, {"duration": 179, "syncedLyrics": "gut"}])
+
+    app = web.Application()
+    app.router.add_get("/s", antwort)
+    async with TestServer(app) as server, ClientSession() as s:
+        alt, songtext.ADRESSE = songtext.ADRESSE, str(server.make_url("/s"))
+        try:
+            assert await songtext.suche(s, "Lied - Radio Edit", "Band", 179) == "gut"
+            assert gefragt == ["Lied - Radio Edit", "Lied"]
+            assert await songtext.suche(s, "Lied (Live)", "Band", 240) is None
+        finally:
+            songtext.ADRESSE = alt
+    assert songtext.waehle({"error": 1}, 10) is None

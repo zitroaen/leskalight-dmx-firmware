@@ -146,7 +146,7 @@ function zeige(l,jetzt){
   var m=l.m;var k=(l.art==='cover'?'lage an':'lage')+(l.visual==='kreis'?' rund':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),schwarz(jetzt));
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
   an($('klein'),!!(m&&m.title)&&(l.art==='karaoke'||l.art==='visual'&&jetzt-titelUm<12000));
-  if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),m.next?'Danach: '+m.next:'')}
+  if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),(d&&d.set.inhalt==='karaoke'&&!l.karaoke?'Für dieses Lied gibt es keinen Songtext. ':'')+(m.next?'Danach: '+m.next:''))}
   var p=m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0;
   $('lauf').style.width=m&&m.duration&&l.art!=='aus'?Math.min(100,p/m.duration/10)+'%':'0';
   if(l.art==='karaoke')singe(l,p+250,m)}

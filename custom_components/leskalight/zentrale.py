@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from aiohttp import ClientError
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -25,6 +26,7 @@ from .geraet import Geraet, GeraetFehler
 from .musik import STILLE, Bild, Fahrplan, einwuerfe, lichtfarben, textzeilen
 from .sendezeit import Sendezeit, jetzt_us, verbinde
 from .sendspin import Verbindung
+from .songtext import suche as suche_songtext
 from .spieler import Spieler
 from .tv import Fernseher
 
@@ -76,7 +78,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._gemeldet: Any = None
         self._stellen: list[tuple[int, str, int]] = []
         self._erledigt: set[int] = set()
-        self.liedtext: dict[str, Any] = {"key": 0, "lines": [], "plain": None}
+        self.liedtext: dict[str, Any] = {"key": int(time.time()), "lines": [], "plain": None}
         self._vor_titelstil: dict[str, Any] | None = None
         self._zaehler = self._aussetzer = 0
         self._pause_seit = 0
@@ -522,10 +524,23 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
                 stueck = await m.music.get_item_by_uri(t["uri"])
             if stueck is None:
                 return
-            glatt, lrc = await m.metadata.get_track_lyrics(stueck)
         except Exception as err:  # noqa: BLE001 - ohne Text geht es auch
             _LOGGER.debug("Kein Songtext: %s", err)
             return
+        glatt = lrc = None
+        try:
+            glatt, lrc = await m.metadata.get_track_lyrics(stueck)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Music Assistant liefert keinen Songtext: %s", err)
+        if not lrc and kennung == self._titel_id and (dauer := getattr(stueck, "duration", None)):
+            wer = next((a.name for a in getattr(stueck, "artists", None) or []), None) or t.get("artist") or ""
+            for versuch in range(3):
+                try:
+                    lrc = await suche_songtext(async_get_clientsession(self.hass), t["title"], wer, dauer)
+                    break
+                except (ClientError, TimeoutError, ValueError) as err:
+                    _LOGGER.debug("Songtextsuche, Versuch %s: %s", versuch + 1, err)
+                    await asyncio.sleep(4)
         if kennung != self._titel_id:
             return
         self.liedtext = {"key": self.liedtext["key"] + 1, "lines": textzeilen(lrc or ""), "plain": glatt}
