@@ -22,7 +22,7 @@ from yarl import URL
 
 from .const import BASS_BINS, CONF_IDENTITY, DOMAIN, SENDSPIN_PORT, UDP_PORT
 from .geraet import Geraet, GeraetFehler
-from .musik import Fahrplan, einwuerfe, lichtfarben
+from .musik import STILLE, Bild, Fahrplan, einwuerfe, lichtfarben
 from .sendezeit import Sendezeit, jetzt_us, verbinde
 from .sendspin import Verbindung
 
@@ -76,6 +76,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._erledigt: set[int] = set()
         self._vor_titelstil: dict[str, Any] | None = None
         self._zaehler = self._aussetzer = 0
+        self._pause_seit = 0
         self.firmware: dict[str, Any] | None = None  # im Paket mitgelieferte Firmware: version, build
         self.installiert = False  # Übertragung läuft
 
@@ -282,7 +283,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
 
     def strom_ende(self) -> None:
         """Pause oder Stopp."""
-        self._strom = False
+        self._strom, self._pause_seit = False, jetzt_us()
         self.plan.leere()
 
     def rahmen(self, rahmen: list[Any]) -> None:
@@ -335,8 +336,10 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         if self._strom:
             schlaege, bilder = self.plan.ausschnitt(jetzt)
             z.fahrplan(True, self.plan.bpm, schlaege, bilder, stellen)
-        elif runde % 5 == 0:
-            z.fahrplan(False)
+        elif runde % 5 == 0 and jetzt - self._pause_seit > 1_500_000:
+            # Pause: ganz ruhiges Licht. Ohne Music Assistant oder mit getipptem Tempo läuft die Show weiter.
+            ruhe = self.verbindung is not None and self.verbindung.zustand == "verbunden" and self.merk["folgen"] != AUS and not (self.data or {}).get("locked")
+            z.fahrplan(ruhe, bilder=[Bild(jetzt, STILLE, 0, 0, 0)] if ruhe else ())
         if not self._strom:  # ohne Musikdaten geht die Szene über den normalen Weg
             for zeit, cue, schlaege_n in stellen:
                 if zeit - jetzt < 250_000 and zeit not in self._erledigt:

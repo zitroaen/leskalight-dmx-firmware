@@ -222,7 +222,14 @@ async def test_musik_von_music_assistant(hass, geraet, server):
     assert abs(spiel[-1][1]["bpm"] - 120) < 0.5
     assert max(b[3] for _, d in spiel for b in d["frames"]) > 0.6  # Bass erkannt
     gruppe.stop_stream()
+    # Pause: ganz ruhiges Licht (Musikteil "silence"), bei „Musik von: Aus“ nicht
+    await bis(lambda: (f := geraet.pakete[-1][1].get("frames")) and len(f) == 1 and f[0][1:] == [0, 0, 0, 0])
+    z.merk["folgen"] = "aus"
     await bis(lambda: geraet.pakete[-1][1]["play"] == 0)
+    from custom_components.leskalight.diagnostics import async_get_config_entry_diagnostics
+
+    d = await async_get_config_entry_diagnostics(hass, e)
+    assert len(d["spektrum"]) > 100 and "identity" not in str(d)
     assert await hass.config_entries.async_unload(e.entry_id)
 
 

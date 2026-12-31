@@ -62,6 +62,11 @@ int main() {
   // Von Hand gewaehlter Look bleibt, auch wenn der Musikteil wechselt
   { Automatik e; e.starte(&s, 9); double b = 0; for (; b < 3; b += .05) e.schritt(b, 120, T_GROOVE, false, .5f, .5f, .5f); e.waehleCue(8);
     for (; b < 30; b += .05) e.schritt(b, 120, T_RUHIG, false, .5f, .5f, .5f); SOLL(e.cue == 8); for (; b < 60; b += .05) e.schritt(b, 120, T_RUHIG, false, .5f, .5f, .5f); SOLL(e.cue != 8); }
+  // Pause: sofort ganz ruhig, auch bei gehaltenem Look und voller Energie. Danach kommt der Look zurueck
+  { Automatik e; e.starte(&s, 9); e.wahl.wechsel = 0; e.wahl.energie = E_VOLL; double b = 0; auto lauf = [&](double bis, Teil q) { for (; b < bis; b += .05) e.schritt(b, 120, q, false, q ? .5f : 0, 0, 0); };
+    lauf(2, T_GROOVE); e.waehleCue(9); lauf(10, T_GROOVE); SOLL(e.cue == 9); lauf(20, T_STILLE); SOLL(!strcmp(s.cue[e.cue].name, "Ruhe"));
+    float vor = 0; for (; b < 200; b += .05) { e.schritt(b, 120, T_STILLE, false, 0, 0, 0); for (int f = 0; f < rig.anzahl; f++) { Zustand z = e.lampe(rig.f[f], f, 4); SOLL(z.dim > 0.02f && z.dim < 0.25f && z.rot == 0); if (!f) { if (b > 30) SOLL(fabsf(z.dim - vor) < 0.004f); vor = z.dim; } } }
+    lauf(203, T_GROOVE); SOLL(e.cue == 9); }
   // Farben vom Album
   { Automatik e; e.starte(&s, 9); Farbe f[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; e.setzeAlbum(true, f); for (int i = 0; i < 4000; i++) e.schritt(i * .05, 120, T_GROOVE, false, .5f, .5f, .5f);
     SOLL(!strcmp(e.farbName(), "Album-Cover")); e.wahl.palette = 1; e.setzeAlbum(false, f); e.wahl.palette = -1; e.palette = 100; e.setzeAlbum(false, f); SOLL(e.palette == 0); }

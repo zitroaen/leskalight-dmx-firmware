@@ -246,6 +246,7 @@ class Fahrplan:
         self._bass_bins = bass_bins
         self._schlaglaenge = 0.0  # aus den gerade laufenden Schlägen, der Ton kommt schon Sekunden früher
         self.suche = Taktsuche()
+        self.mitschnitt: deque[tuple[int, list[int]]] = deque(maxlen=4800)  # zwei Minuten für die Diagnose
         self.nummer = 0
         self.leere()
 
@@ -272,7 +273,9 @@ class Fahrplan:
     @property
     def bpm(self) -> float:
         """Tempo der letzten Schläge."""
-        return 60e6 / (median(self._abstaende) if self._abstaende else self._schlaglaenge or self.suche.laenge)
+        if self._abstaende:
+            return 60e6 / median(self._abstaende)
+        return min(200.0, max(60.0, 60e6 / (self._schlaglaenge or self.suche.laenge)))
 
     def schlag(self, zeit: int, taktanfang: bool) -> None:
         """Ein Schlag. Der erste Taktanfang richtet die Vierergruppen aus."""
@@ -304,6 +307,7 @@ class Fahrplan:
         """Ein Spektrum. Daraus folgen Energie und Musikteil, gleiche Regeln wie beim Mikrofon."""
         amp = [_amplitude(w) for w in werte]
         self.suche.nimm(zeit, amp)
+        self.mitschnitt.append((zeit, werte))
         d = 0.05 if self._vorher is None else (zeit - self._vorher) / 1e6
         if d < 0.045:  # für Energie und Musikteil reichen 20 Bilder je Sekunde
             return

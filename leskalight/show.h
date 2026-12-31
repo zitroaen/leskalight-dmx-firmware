@@ -177,7 +177,7 @@ class Automatik {
     double vorher = schlag; schlag = s; sekJeSchlag = 60 / grenze(bpm, 30, 240);
     if (fabs(s - vorher) > 8) { seitCue = s - 8; seitWechsel = s - 8; }    // Uhr wurde neu gestellt
     if (wahl.energie == E_RUHIG) { energie *= 0.45f; if (q > T_GROOVE) q = T_GROOVE; if (q == T_GROOVE && energie < 0.35f) q = T_RUHIG; }
-    if (wahl.energie == E_VOLL) { energie = fminf(1, energie * 0.6f + 0.5f); if (q == T_RUHIG || q == T_STILLE) q = T_GROOVE; }
+    if (wahl.energie == E_VOLL) { energie = fminf(1, energie * 0.6f + 0.5f); if (q == T_RUHIG) q = T_GROOVE; }
     quelle[1] = energie; quelle[2] = bass; quelle[3] = pegel;
     if (festerCue >= 0) { nimmCue(festerCue, einwurfLang ? 0.5f : 1); festerCue = -1; teil = q; vonHand = !einwurfLang; einwurfBis = einwurfLang ? s + einwurfLang : -1; einwurfLang = 0; return; }
     bool aufSchlag = floor(s) != floor(vorher), aufTakt = aufSchlag && ((long long)floor(s)) % 4 == 0;
@@ -188,6 +188,9 @@ class Automatik {
       if (wahl.wechsel == 0 && vorEinwurf >= 0) nimmCue(vorEinwurf, 1); else waehle(false);
       return;
     }
+    // Pause oder Stille beruhigt immer, auch bei gehaltenem oder selbst gewaehltem Look. Danach kommt der zurueck.
+    if (q == T_STILLE && teil != T_STILLE) { vorStille = wahl.wechsel == 0 || vonHand ? cue : -1; teil = q; waehle(false); return; }
+    if (q != T_STILLE && teil == T_STILLE && vorStille >= 0 && aufSchlag) { teil = q; nimmCue(vorStille, 1); vorStille = -1; return; }
     if (weiter && aufSchlag) { weiter = vonHand = false; waehle(false); return; }
     if (wahl.wechsel == 0) return;                                        // Cue halten
     if (dropJetzt && q == T_DROP) { teil = q; waehle(true); return; }
@@ -221,7 +224,7 @@ class Automatik {
   uint32_t zufall = 1, cueSaat = 1, altSaat = 1;
   int alt = -1, alteFarbe = 0, festerCue = -1, zuletzt[4] = {-1, -1, -1, -1}, seitFarbe = 0;
   bool weiter = false, vonHand = false;
-  Palette album = {}; int vorEinwurf = -1, einwurfLang = 0; double einwurfBis = -1;
+  Palette album = {}; int vorStille = -1, vorEinwurf = -1, einwurfLang = 0; double einwurfBis = -1;
   double seitCue = 0, seitWechsel = 0; float ueber = 1, sekJeSchlag = 0.5f, quelle[4] = {0, 0.5f, 0.5f, 0.5f};
 
   uint32_t wuerfle() { zufall ^= zufall << 13; zufall ^= zufall >> 17; zufall ^= zufall << 5; return zufall; }
