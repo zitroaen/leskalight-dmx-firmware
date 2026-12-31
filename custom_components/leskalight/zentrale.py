@@ -26,6 +26,7 @@ from .musik import STILLE, Bild, Fahrplan, einwuerfe, lichtfarben, textzeilen
 from .sendezeit import Sendezeit, jetzt_us, verbinde
 from .sendspin import Verbindung
 from .spieler import Spieler
+from .tv import Fernseher
 
 _LOGGER = logging.getLogger(__name__)
 AUTO, AUS = "auto", "aus"
@@ -80,6 +81,8 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._zaehler = self._aussetzer = 0
         self._pause_seit = 0
         self.musik = Spieler(self)
+        self.tv = Fernseher(self)
+        self.strom_nr = 1  # zählt Sprünge, damit der Fernseher Altes verwirft
         self._live: tuple[float, dict[str, Any]] = (0.0, {})
         self._live_schloss = asyncio.Lock()
         self.firmware: dict[str, Any] | None = None  # im Paket mitgelieferte Firmware: version, build
@@ -296,11 +299,19 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
     def strom_leeren(self) -> None:
         """Sprung im Titel oder neue Warteschlange."""
         self.plan.leere()
+        self._vergiss_kommendes()
+
+    def _vergiss_kommendes(self) -> None:
+        jetzt, m = jetzt_us(), self.plan.mitschnitt
+        while m and m[-1][0] > jetzt:
+            m.pop()
+        self.strom_nr += 1
 
     def strom_ende(self) -> None:
         """Pause oder Stopp."""
         self._strom, self._pause_seit = False, jetzt_us()
         self.plan.leere()
+        self._vergiss_kommendes()
 
     def rahmen(self, rahmen: list[Any]) -> None:
         """Schläge, Lautheit und Spektrum, einige Zehntelsekunden voraus."""

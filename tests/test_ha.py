@@ -423,3 +423,73 @@ async def test_lichtpult(hass, geraet, hass_ws_client, monkeypatch):
     assert wege == [("q", 0)] and laut[-2:] == [("w", 40), ("k", 20)] and not z.musik.blendet
     assert (await frage(type="leskalight/music", action="volume", value=60))["success"] and laut[-2:] == [("w", 80), ("k", 40)]
     assert (await frage(type="leskalight/music", action="crossfade", value=True))["success"] and Schlangen.s.crossfade_enabled
+
+
+async def test_fernseher(hass, geraet, hass_ws_client, hass_client_no_auth):
+    """Fernseher koppeln, einstellen, mit Musikdaten versorgen und über Home Assistant starten."""
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+    from custom_components.leskalight.sendezeit import jetzt_us
+
+    e = await richte_ein(hass, geraet)
+    z = e.runtime_data
+    ws, tv = await hass_ws_client(hass), await hass_client_no_auth()
+    # Die Seiten gibt es nur mit Oberfläche, hier von Hand anmelden
+    from custom_components.leskalight import panel
+    from custom_components.leskalight.tv import Daten, Seite
+
+    if not any(getattr(r, "canonical", "") == "/leskatv/daten" for r in hass.http.app.router.resources()):
+        hass.http.app._router._frozen = False
+        hass.http.register_view(Seite("/x"))
+        hass.http.register_view(Daten("/x", panel._zentrale_oder_nichts))
+
+    async def frage(**d):
+        await ws.send_json_auto_id({"type": "leskalight/tv"} | d)
+        return await ws.receive_json()
+
+    kopf = {"X-TV": "a" * 32}
+    assert "leskatv" in await (await tv.get("/leskatv")).text()
+    assert (await tv.get("/leskatv/daten")).status == 403
+    r = await (await tv.get("/leskatv/daten", headers=kopf)).json()
+    assert len(r["code"]) == 4 and "music" not in r
+    s = (await frage())["result"]
+    assert s["waiting"] == [r["code"]] and not s["control"] and not s["paired"]
+    assert not (await frage(allow="0000"))["success"] and not (await frage(set={"visual": "quatsch"}))["success"]
+    assert not (await frage(run=True))["success"]
+    assert (await frage(allow=r["code"]))["result"]["paired"] == 1
+    assert (await frage(set={"inhalt": "karaoke"}))["result"]["set"] == {"inhalt": "karaoke", "visual": "wechsel"}
+
+    j = jetzt_us()
+    z.plan.mitschnitt.extend([(j - 5_000_000, [0] * 16), (j + 500_000, [65535] * 16), (j + 900_000, [0] * 16), (j + 9_000_000, [0] * 16)])
+    z.liedtext = {"key": 4, "lines": [(1000, "Zeile")], "plain": None}
+    r = await (await tv.get("/leskatv/daten", headers=kopf)).json()
+    assert [b[1] for b in r["spectrum"]] == ["ff" * 16, "00" * 16] and r["lyrics"]["lines"] == [[1000, "Zeile"]] and "beat" in r
+    r = await (await tv.get(f"/leskatv/daten?text=4&strom={r['stream']}&seit={r['spectrum'][0][0]}", headers=kopf)).json()
+    assert "lyrics" not in r and all(b[1] == "00" * 16 for b in r["spectrum"])
+    z.strom_leeren()
+    r2 = await (await tv.get("/leskatv/daten", headers=kopf)).json()
+    assert not r2["spectrum"] and r2["stream"] == r["stream"] + 1
+
+    lg = MockConfigEntry(domain="webostv", data={"host": "192.168.1.9"})
+    lg.add_to_hass(hass)
+    ent = er.async_get(hass).async_get_or_create("media_player", "webostv", "x", config_entry=lg).entity_id
+    hass.states.async_set(ent, "on")
+    befehle, tasten = async_mock_service(hass, "webostv", "command"), async_mock_service(hass, "webostv", "button")
+    assert (await frage(run=True))["result"]["starting"]
+    for _ in range(50):
+        await asyncio.sleep(0.05)
+        if befehle:
+            break
+    ziel = befehle[0].data
+    assert ziel["entity_id"] == ent and ziel["command"] == "system.launcher/open" and "/leskatv#" in ziel["payload"]["target"]
+    r = await (await tv.get("/leskatv/daten", headers={"X-TV": ziel["payload"]["target"].split("#")[1]})).json()
+    assert "code" not in r and "music" in r
+    for _ in range(80):
+        await asyncio.sleep(0.05)
+        if tasten:
+            break
+    assert tasten[0].data["button"] == "ENTER"
+    assert (await frage(run=False))["success"] and befehle[1].data["payload"] == {"id": "com.webos.app.browser"}
+    assert (await frage(forget=True))["result"]["paired"] == 0
+    assert "code" in await (await tv.get("/leskatv/daten", headers=kopf)).json()

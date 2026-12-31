@@ -3,7 +3,7 @@ import {macheBuehne} from './buehne.js';
 const TEILE={calm:'Ruhig',groove:'Groove',build:'Aufbau',drop:'Drop'};
 const h=(tag,a,...k)=>{const e=document.createElement(tag);for(const[n,v]of Object.entries(a||{}))n.startsWith('on')?e.addEventListener(n.slice(2),v):v!=null&&v!==false&&e.setAttribute(n,v===true?'':v);e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e};
 const svg=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
-const ZEICHEN={vor:'M6 5v14l9-7zM16.5 5h2.5v14h-2.5z',zurueck:'M18 5v14l-9-7zM5 5h2.5v14H5z',spiel:'M7 4.5v15l12.5-7.5z',pause:'M6.5 5h4v14h-4zM13.500 5h4v14h-4z',voll:'M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z',menue:'M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z'};
+const ZEICHEN={vor:'M6 5v14l9-7zM16.5 5h2.5v14h-2.5z',zurueck:'M18 5v14l-9-7zM5 5h2.5v14H5z',spiel:'M7 4.5v15l12.5-7.5z',pause:'M6.5 5h4v14h-4zM13.500 5h4v14h-4z',voll:'M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z',tv:'M3 5h18v12H3zM5 7v8h14V7zM8 19h8v2H8z',menue:'M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z'};
 const zeit=s=>s==null||s<0?'':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const CSS=`
 :host{--bg:#0c0d13;--karte:#171923;--el:#262a3a;--rand:#363c52;--text:#f0f1f7;--leise:#a9b0c5;--akz:#ffbf3f;--rot:#ff5b4d;
@@ -44,6 +44,8 @@ h2{font-size:.92rem;font-weight:600;color:var(--leise);margin:.9rem 0 .4rem}h2:f
 .text .balken{width:min(22rem,60%);height:.5rem;border-radius:.3rem;background:#ffffff30;overflow:hidden}.text .balken i{display:block;height:100%;background:var(--akz)}
 .pult.karaoke{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"buehne" "lied"}.karaoke .tasten,.karaoke .fader{display:none}.karaoke .text{font-size:clamp(1.5rem,5.4vw,4.4rem)}
 .musik i{background:linear-gradient(0deg,#1f6f8a,#54c7ec)}.licht{grid-area:licht}.musik{grid-area:musik}
+dialog{border:0;border-radius:1.2rem;background:var(--karte);color:var(--text);width:min(44rem,94vw);max-height:92vh;overflow:auto;padding:1.2rem}dialog::backdrop{background:#000a}
+.tv .kopf{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.8rem}.tv .kopf b{font-size:1.4rem}.tv h2{margin:1.1rem 0 .5rem}.tv .stark{background:var(--akz);color:#1d1400;font-weight:600}.tv>.stark{width:100%;min-height:3.6rem}.tv .rot{color:#ff8c81;margin:.7rem 0 0}.tv .neu{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:var(--el);border-radius:.8rem;padding:.7rem 1rem;margin-top:.8rem}.tv .neu b{font-size:1.3rem}.tv>.leise{margin:1.2rem 0 .8rem}.tv .gitter{grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))}
 @media(max-width:62rem),(orientation:portrait){.pult{grid-template-columns:minmax(0,1fr) 4.6rem 4.6rem;grid-template-rows:minmax(9rem,32%) auto minmax(0,1fr);grid-template-areas:"buehne buehne buehne" "lied lied lied" "tasten licht musik"}}
 @media(max-width:40rem){.pult{gap:.5rem;grid-template-columns:minmax(0,1fr) 3.2rem 3.2rem}.pads{grid-template-columns:repeat(2,1fr)}.tempo,.mitnebel .tempo{grid-column:span 2}.pads button{min-height:3.8rem;font-size:.95rem}.lied img{width:3.6rem;height:3.6rem}.knoepfe{flex-wrap:wrap}.knoepfe button{padding:.3rem;font-size:.9rem;flex:1 1 28%}.knoepfe .breit{flex:1 1 38%}.fader{font-size:.8rem}}
 @media(max-height:46rem) and (orientation:landscape){.pads button{min-height:4rem}.lied img{width:4rem;height:4rem}}
@@ -99,6 +101,21 @@ class Lichtpult extends HTMLElement{
     for(const x of['pointerup','pointercancel','lostpointercapture'])bahn.addEventListener(x,()=>{if(zieht){zieht=false;bahn.ruhe=Date.now()}});
     bahn.addEventListener('keydown',e=>{const d={ArrowUp:5,ArrowDown:-5}[e.key];if(d&&lies()!=null){e.preventDefault();stelle(lies()+d)}});
     this.schau(()=>{if(!zieht&&Date.now()-(bahn.ruhe||0)>1500)mal(lies())});return h('div',{class:'fader '+klasse},h('span',{},name),bahn,zahl)}
+  // Fernseher: starten, Anzeige waehlen, koppeln
+  fernseher(){
+    const d=h('dialog',{class:'tv','aria-label':'Fernseher'}),kopf=h('div',{class:'leise'}),start=h('button',{class:'stark'}),fehl=h('p',{class:'rot',role:'alert'}),neu=h('div'),hand=h('div',{class:'leise'}),weg=h('button',{onclick:()=>frage({forget:true})},'Kopplung aufheben');let s=null,offen=true;
+    const wahl=(name,feld,werte)=>h('div',{},h('h2',{},name),h('div',{class:'gitter'},werte.map(([w,t])=>{const b=h('button',{class:'wahl',onclick:()=>{if(s)s.set[feld]=w;mal();frage({set:{[feld]:w}})}},t);teile.push(()=>b.setAttribute('aria-pressed',!!s&&s.set[feld]===w));return b}))),teile=[];
+    const mal=()=>{teile.forEach(f=>f());if(!s)return;kopf.textContent=s.starting?'Startet, das kann bis zu einer Minute dauern …':s.online?'Läuft auf dem Fernseher':'Läuft gerade nicht';
+      start.hidden=!s.control;start.disabled=s.starting;start.textContent=s.online?'Auf dem Fernseher beenden':s.starting?'Startet …':'Auf dem Fernseher starten';start.onclick=()=>{const w=!s.online;if(w)s.starting=true;mal();frage({run:w})};
+      fehl.textContent=s.error||'';fehl.hidden=!s.error;weg.hidden=!s.paired;
+      const c=s.waiting.join();if(neu.dataset.c!==c){neu.dataset.c=c;neu.replaceChildren(...s.waiting.map(x=>h('div',{class:'neu'},h('span',{},'Zeigt der Fernseher den Code ',h('b',{},x),'?'),h('button',{class:'stark',onclick:()=>frage({allow:x})},'Verbinden'))))}
+      hand.replaceChildren(s.control?'Von Hand geht es auch: ':'Zum Starten vom iPad den Fernseher einmal in Home Assistant unter „Geräte & Dienste“ als „LG webOS TV“ einrichten. Von Hand geht es sofort: ','Im Browser des Fernsehers ',h('b',{},s.url.replace('http://','')),' öffnen.')};
+    const frage=async n=>{try{s=await this.ruf({type:'leskalight/tv',...n})}catch(e){if(s){s.starting=false;s.error=e.message}else kopf.textContent=e.message}mal()};
+    d.append(h('div',{class:'kopf'},h('div',{},h('b',{},'Fernseher'),kopf),h('button',{'aria-label':'Schließen',onclick:()=>d.close()},'Fertig')),start,fehl,neu,
+      wahl('Anzeige','inhalt',[['auto','Automatisch'],['cover','Cover'],['karaoke','Karaoke'],['visual','Nur Visualisierung']]),
+      wahl('Visualisierung','visual',[['wechsel','Im Wechsel'],['spektrum','Spektrum'],['wellen','Wellen'],['kreis','Kreis'],['nebel','Farbnebel'],['aus','Aus']]),hand,weg);
+    d.addEventListener('close',()=>{offen=false;d.remove()});d.addEventListener('click',e=>{if(e.target===d)d.close()});this.shadowRoot.append(d);d.showModal();
+    (async()=>{while(offen&&this.da){await frage({});await new Promise(r=>setTimeout(r,1500))}})()}
   baue(){
     this.beob=[];const S=()=>this.st,M=()=>this.mu;let vorRuhe=32;
     this.b=macheBuehne(this.shadowRoot);this.b.zeige(this.rig,this.st);
@@ -133,7 +150,7 @@ class Lichtpult extends HTMLElement{
       Object.entries(TEILE).map(([k,t])=>[h('h2',{},t),h('div',{class:'gitter'},(this.show.sections[k]||[]).map(i=>look(this.show.cues[i])))]),h('h2',{},'Farben'),h('div',{class:'gitter'},farben));
     const alt=this.wurzel.querySelector('.looks'),rollen=alt?alt.scrollTop:0;
     this.wurzel.replaceChildren(
-      h('div',{class:'buehne'},this.b.element,this.text=h('div',{class:'text',hidden:true}),h('div',{class:'oben'},h('div',{},cue,info),voll,this.menue),this.netz,puls),
+      h('div',{class:'buehne'},this.b.element,this.text=h('div',{class:'text',hidden:true}),h('div',{class:'oben'},h('div',{},cue,info),h('button',{'aria-label':'Fernseher',onclick:()=>this.fernseher()},svg(ZEICHEN.tv)),voll,this.menue),this.netz,puls),
       h('div',{class:'lied'},bild,h('div',{},titel,wer,kommt,h('div',{class:'lauf'},ist,h('div',{},lauf),soll)),h('div',{class:'knoepfe'},musik)),
       h('div',{class:'tasten'},h('div',{class:'pads'+(nebel?' mitnebel':'')},dunkel,this.halte('Blitz','halten','flash'),this.halte('Strobe','halten','strobe'),weiter,steht,ruhe,tippe,nebel),energie,looks),
       this.fader('licht','Licht',()=>Math.round(S().set.master*100),v=>{S().set.master=v/100;this.sende({set:{master:v/100}})}),

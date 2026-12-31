@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>LeskaLight TV</title><meta name="viewport" content="width=device-width">
+<!-- Laeuft im Browser von LG webOS 3 (Chrome 38): nur ES5, kein Grid, keine CSS-Variablen, kein fetch. -->
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:"LG Smart UI","Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:none}
+#c{position:absolute;left:0;top:0;width:100%;height:100%}
+#wach{position:absolute;right:0;bottom:0;width:2px;height:2px;opacity:.01}
+#cover.rund img{left:calc(8vw + 4vh);width:54vh;height:54vh;margin-top:-27vh;border-radius:50%}
+.lage{position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;-webkit-transition:opacity .6s;transition:opacity .6s}
+.an{opacity:1}
+/* Cover gross */
+#cover img{position:absolute;left:8vw;top:50%;width:62vh;height:62vh;margin-top:-31vh;object-fit:cover;border-radius:1.4vh;background:#15161d;box-shadow:0 2vh 7vh rgba(0,0,0,.7)}
+#cover div{position:absolute;left:calc(12vw + 62vh);right:6vw;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
+#cover b{display:block;font-size:8.4vh;line-height:1.12;font-weight:700;max-height:28.5vh;overflow:hidden;text-shadow:0 .3vh 2vh #000}
+#cover i{display:block;font-style:normal;font-size:5vh;line-height:1.25;margin-top:2vh;color:#d6d9e6;text-shadow:0 .3vh 1.5vh #000}
+#cover u{display:block;text-decoration:none;font-size:3.2vh;margin-top:4.5vh;color:#aab0c4;text-shadow:0 .3vh 1.5vh #000}
+/* Songtext */
+#text div{position:absolute;left:5vw;right:5vw;text-align:center;font-weight:700;line-height:1.16;text-shadow:0 .4vh 2vh #000,0 0 .6vh #000}
+#t0{bottom:71vh;font-size:5.4vh;color:#8d93a8}
+#t1{top:50vh;margin-top:-6vh;-webkit-transform:translateY(-50%);transform:translateY(-50%);font-size:11vh}
+#t2{top:64vh;font-size:6.2vh;color:#b9bed0}
+#text div.lang{font-size:8.4vh}#text div#t2.lang{font-size:5vh}
+#text div#glatt{top:0;font-size:5.4vh;font-weight:600;line-height:1.5;white-space:pre-wrap}
+#warte{position:absolute;left:35vw;width:30vw;top:43vh;height:1.4vh;border-radius:1vh;background:rgba(255,255,255,.2)}
+#warte i{display:block;height:100%;border-radius:1vh;background:#fff;width:0}
+/* Titel klein unten */
+#klein{position:absolute;left:3vw;bottom:4vh;height:11vh;max-width:70vw;opacity:0;-webkit-transition:opacity .8s;transition:opacity .8s}
+#klein.an{opacity:1}
+#klein img{float:left;width:11vh;height:11vh;object-fit:cover;border-radius:.8vh;margin-right:1.6vw;background:#15161d}
+#klein b{display:block;font-size:3.8vh;line-height:1.25;padding-top:1vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .2vh 1vh #000}
+#klein i{display:block;font-style:normal;font-size:3vh;color:#c6cad8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .2vh 1vh #000}
+#lauf{position:absolute;left:0;bottom:0;height:.6vh;width:0;background:#fff;opacity:.75}
+#koppeln{text-align:center;background:#0c0d13}
+#koppeln p{margin:0;padding-top:20vh;font-size:4.6vh;color:#c6cad8}#koppeln b{display:block;font-size:24vh;letter-spacing:.12em;padding-left:.12em;line-height:1.4}#koppeln span{font-size:3.6vh;color:#aab0c4}
+#dunkel{background:#000;-webkit-transition:none;transition:none}
+#hinweis{position:absolute;right:3vw;top:4vh;padding:1.4vh 2vw;border-radius:1vh;background:rgba(20,22,31,.9);font-size:2.8vh;display:none}
+</style></head><body>
+<canvas id="c" width="640" height="360"></canvas>
+<video id="wach" muted loop autoplay src="@STAND@/wach.mp4"></video>
+<div id="cover" class="lage"><img id="cb" alt=""><div><b id="ct"></b><i id="ca"></i><u id="cn"></u></div></div>
+<div id="text" class="lage"><div id="t0"></div><div id="t1"></div><div id="t2"></div><div id="glatt"></div><span id="warte"><i id="wb"></i></span></div>
+<div id="klein"><img id="kb" alt=""><b id="kt"></b><i id="ka"></i></div><div id="lauf"></div>
+<div id="koppeln" class="lage an"><p id="kp">Verbinde …</p><b id="kc"></b><span id="kh"></span></div>
+<div id="dunkel" class="lage"></div><div id="hinweis">OK drücken für Vollbild</div>
+<script>
+(function(){
+'use strict';
+function $(i){return document.getElementById(i)}
+function uhr(){return window.performance&&performance.now?performance.now():Date.now()}
+function txt(e,t){t=t||'';if(e._t!==t){e._t=t;e.textContent=t}}
+function an(e,ja){if(e._an!==ja){e._an=ja;if(ja)e.classList.add('an');else e.classList.remove('an')}}
+function bild(e,u){u=u||'';if(e._u!==u){e._u=u;if(u)e.src=u;else e.removeAttribute('src');e.style.visibility=u?'visible':'hidden'}}
+function klemme(x){return x<0?0:x>1?1:x}
+
+// Schluessel dieses Fernsehers. Ohne Speicher steht er in der Adresse, damit ein Lesezeichen ihn behaelt.
+// Startet Home Assistant die Seite, steht ein schon erlaubter Schluessel in der Adresse.
+var K='leskatv',schluessel=null,i;
+try{schluessel=localStorage.getItem(K)}catch(e){}
+if(/^#[0-9a-f]{32}$/.test(location.hash)){schluessel=location.hash.slice(1);try{localStorage.setItem(K,schluessel)}catch(e){}}
+if(!schluessel){var z=new Uint8Array(16);(window.crypto||window.webkitCrypto).getRandomValues(z);schluessel='';for(i=0;i<16;i++)schluessel+=(z[i]+256).toString(16).slice(1);
+  try{localStorage.setItem(K,schluessel)}catch(e){}
+  var bleibt=null;try{bleibt=localStorage.getItem(K)}catch(e){}if(bleibt!==schluessel)location.hash=schluessel}
+
+// ---------- Daten holen ----------
+var d=null,um=0,text={key:-1,lines:[],plain:null},spek=[],strom=0,seit=0,versatz=null,weite=1e9,version=null,fehler=0;
+function hole(){
+  var x=new XMLHttpRequest(),t0=uhr(),fertig=false;
+  function weiter(ms){if(!fertig){fertig=true;setTimeout(hole,ms)}}
+  x.open('GET','/leskatv/daten?seit='+seit+'&strom='+strom+'&text='+Math.max(0,text.key)+'&voll='+(vollbild()?1:0));x.setRequestHeader('X-TV',schluessel);x.timeout=6000;
+  x.onload=function(){
+    var j=null,jetzt=uhr();if(x.status===200)try{j=JSON.parse(x.responseText)}catch(e){}
+    if(!j){fehl(x.status===403?'Der Fernseher muss im selben Netz sein wie Home Assistant.':'LeskaLight ist gerade nicht erreichbar.');return weiter(2000)}
+    fehler=0;if(version&&j.version!==version)return location.reload();version=j.version;
+    if(j.code!==undefined){d=null;an($('koppeln'),true);txt($('kp'),j.code?'Tippe im Lichtpult auf das Fernseher-Symbol und bestätige diesen Code:':'Gerade warten zu viele Fernseher.');txt($('kc'),j.code);txt($('kh'),'');return weiter(1500)}
+    an($('koppeln'),false);
+    // Uhr des Servers: die schnellste Antwort der letzten Zeit ist die genaueste
+    weite=weite+2;if(jetzt-t0<=weite){weite=jetzt-t0;versatz=j.now-(t0+jetzt)/2}
+    if(j.stream!==strom){strom=j.stream;spek=[];seit=0}
+    for(var i=0;i<j.spectrum.length;i++){var q=j.spectrum[i],w=[];for(var k=0;k<q[1].length;k+=2)w.push(parseInt(q[1].substr(k,2),16)/255);if(q[0]>seit){spek.push([q[0],w]);seit=q[0]}}
+    if(j.lyrics)text=j.lyrics;
+    d=j;um=(t0+jetzt)/2;weiter(400)};
+  x.onerror=x.ontimeout=function(){fehl('Keine Verbindung zu Home Assistant.');weiter(2000)};
+  x.send()}
+function fehl(t){if(++fehler<4)return;d=null;an($('koppeln'),true);txt($('kp'),t);txt($('kc'),'');txt($('kh'),'Ich versuche es weiter.')}
+
+// ---------- Bewegung ----------
+var N=16,laut=[],spitze=[],farbe=[[255,60,160],[40,120,255],[60,255,210]],bass=0,schub=0,puls=0,phase=0,maxi=.35;
+for(i=0;i<N;i++){laut.push(0);spitze.push(0)}
+function hoere(jetzt,dt){
+  var s=versatz===null?0:jetzt+versatz,w=null,i;
+  while(spek.length&&spek[0][0]<=s)w=spek.shift()[1];
+  var spielt=d&&d.music&&d.music.state==='playing';
+  if(w)hoere.w=w,hoere.t=jetzt;else if(jetzt-(hoere.t||0)>250)hoere.w=null;
+  var schlag=d&&d.bpm?(d.beat||0)+(jetzt-um)/60000*d.bpm:0,ph=schlag-Math.floor(schlag);puls=spielt?Math.exp(-4*ph):0;
+  for(i=0;i<N;i++){
+    // Ohne Musikdaten tanzen die Balken nach dem Takt
+    var z=hoere.w?Math.pow(klemme((hoere.w[i]-.35)/.65),1.4):spielt?(.25+.55*puls)*(.55+.45*Math.sin(i*1.7+schlag*1.3)):.03+.02*Math.sin(jetzt/1500+i*.6);
+    laut[i]+=(z-laut[i])*Math.min(1,dt*(z>laut[i]?28:7));
+    maxi=Math.max(.3,maxi*(1-dt*.01),laut[i]);spitze[i]=Math.max(laut[i],spitze[i]-dt*.35)}
+  var b=(laut[0]+laut[1]+laut[2])/3/maxi;schub+=(Math.max(0,b-bass)*4-schub)*Math.min(1,dt*12);bass+=(b-bass)*Math.min(1,dt*10);
+  phase+=dt*(spielt?.35+.9*(d.energy||.4)+bass*.8:.12);
+  // Farben der Lampen weich uebernehmen
+  var f=d&&d.colors&&d.colors.length?d.colors:null;if(!f&&d&&d.cover&&d.cover.length)f=d.cover.map(function(h){return[parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)]});
+  if(f)for(i=0;i<3;i++){var q=f[Math.floor(i*f.length/3)%f.length];for(var k=0;k<3;k++)farbe[i][k]+=(q[k]-farbe[i][k])*Math.min(1,dt*3)}}
+// Zwischen zwei Lampenfarben mischen, ohne dass Gegenfarben grau werden
+function mix(t,a,h){t=klemme(t)*2;var i=t>=1?1:0,u=t-i,p=farbe[i],q=farbe[i+1],r=[0,1,2].map(function(k){return p[k]+(q[k]-p[k])*u}),hi=Math.max(r[0],r[1],r[2],1),ab=Math.min(r[0],r[1],r[2])*Math.min(1,4*u*(1-u))*.85,f=hi/Math.max(1,hi-ab);h=h||0;function m(k){return Math.round(Math.min(255,(r[k]-ab)*f*(1-h)+255*h))}return'rgba('+m(0)+','+m(1)+','+m(2)+','+a+')'}
+
+// ---------- Bilder ----------
+var c=$('c'),g=c.getContext('2d'),W=640,H=360;
+var BILD={
+  spektrum:function(){
+    var n=2*N,b=W/n,basis=H*.8,i;
+    for(i=0;i<n;i++){var k=i<N?N-1-i:i-N,v=laut[k]/maxi,h=v*H*.66+2,x=i*b+2,t=i/(n-1);
+      g.fillStyle=mix(t,.85,.1*v);g.fillRect(x,basis-h,b-4,h);g.fillStyle=mix(t,.18);g.fillRect(x,basis+3,b-4,h*.28);
+      g.fillStyle=mix(t,.95,.6);g.fillRect(x,basis-spitze[k]/maxi*H*.66-6,b-4,2.5)}},
+  wellen:function(){
+    g.globalCompositeOperation='lighter';
+    for(var l=0;l<5;l++){var a=(laut[l*3]/maxi*.9+.12)*H*.3;g.beginPath();
+      for(var x=0;x<=W;x+=10){var u=x/W,y=H*(.3+.11*l)+Math.sin(u*(5+l*1.7)+phase*(1.4+l*.25)+l)*a*Math.sin(Math.PI*u)+Math.sin(u*13-phase*2.1+l*2)*a*.25;x?g.lineTo(x,y):g.moveTo(x,y)}
+      g.strokeStyle=mix(l/4,.14);g.lineWidth=16;g.stroke();g.strokeStyle=mix(l/4,.3);g.lineWidth=6;g.stroke();g.strokeStyle=mix(l/4,.95,.45);g.lineWidth=2;g.stroke()}
+    g.globalCompositeOperation='source-over'},
+  kreis:function(mx,my,r0,kurz){
+    var n=4*N,r=r0*(1+.05*bass+.05*puls),i,s;g.globalCompositeOperation='lighter';
+    s=g.createRadialGradient(mx,my,r*.6,mx,my,r*2.1);s.addColorStop(0,mix(.5,.35*bass+.12));s.addColorStop(1,mix(.5,0));g.fillStyle=s;g.fillRect(0,0,W,H);
+    g.lineWidth=Math.max(3,r*.055);
+    for(i=0;i<n;i++){var k=i%(2*N);k=k<N?k:2*N-1-k;var v=laut[k]/maxi,w=i/n*Math.PI*2+phase*.25,x=Math.cos(w),y=Math.sin(w),l=r+4+v*r*(kurz||.75),t=Math.abs(i/n*2-1);
+      g.strokeStyle=mix(t,.35+.6*v,.25*v);g.beginPath();g.moveTo(mx+x*r,my+y*r);g.lineTo(mx+x*l,my+y*l);g.stroke()}
+    g.globalCompositeOperation='source-over'},
+  nebel:function(){
+    g.globalCompositeOperation='lighter';
+    for(var i=0;i<6;i++){var r=H*(.42+.3*laut[(i*3)%N]/maxi+.1*puls),x=W*(.5+.42*Math.sin(phase*(.31+i*.07)+i*2.1)),y=H*(.5+.36*Math.cos(phase*(.27+i*.05)+i*1.3)),s=g.createRadialGradient(x,y,0,x,y,r),a=.26+.3*laut[(i*3)%N]/maxi;
+      s.addColorStop(0,mix(i/5,a));s.addColorStop(.5,mix(i/5,a*.4));s.addColorStop(1,mix(i/5,0));g.fillStyle=s;g.fillRect(x-r,y-r,2*r,2*r)}
+    g.globalCompositeOperation='source-over'},
+  aus:function(){}};
+var REIHE=['kreis','wellen','spektrum','nebel'],wahl='nebel',seitWahl=0,letzterTitel=null,titelUm=-1e9,textStand='';
+function lies(jetzt){
+  var m=d&&d.music,karaoke=m&&(text.lines.length?'sync':text.plain?'glatt':null),inhalt=d?d.set.inhalt:'aus',art=inhalt;
+  if(inhalt==='auto')art=karaoke==='sync'?'karaoke':'cover';if(inhalt==='karaoke'&&!karaoke)art='cover';if(!m||!m.title)art=inhalt==='aus'?'aus':'visual';
+  var v=d?d.set.visual:'nebel';if(v==='wechsel'){if(jetzt-seitWahl>45000){seitWahl=jetzt;wahl=REIHE[(REIHE.indexOf(wahl)+1)%REIHE.length]}v=wahl}
+  var titel=m?m.title+'|'+m.artist:'';if(titel!==letzterTitel){letzterTitel=titel;titelUm=jetzt}
+  return{m:m,art:art,visual:v,karaoke:karaoke}}
+function zeige(l,jetzt){
+  var m=l.m;var k=(l.art==='cover'?'lage an':'lage')+(l.visual==='kreis'?' rund':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;an($('text'),l.art==='karaoke');an($('dunkel'),!!(d&&d.blackout));
+  // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
+  an($('klein'),!!(m&&m.title)&&(l.art==='karaoke'||l.art==='visual'&&jetzt-titelUm<12000));
+  if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),m.next?'Danach: '+m.next:'')}
+  var p=m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0;
+  $('lauf').style.width=m&&m.duration&&l.art!=='aus'?Math.min(100,p/m.duration/10)+'%':'0';
+  if(l.art==='karaoke')singe(l,p+250,m)}
+function singe(l,p,m){
+  var L=text.lines,i=-1,k,vor='',nach='',s;
+  if(l.karaoke==='glatt'){  // Text ohne Zeiten wandert mit dem Titel nach oben
+    if(textStand!=='g'+text.key){textStand='g'+text.key;txt($('t0'));txt($('t1'));txt($('t2'));txt($('glatt'),text.plain);$('warte').style.display='none'}
+    var e=$('glatt'),h=e.offsetHeight,H0=window.innerHeight,a=klemme((p/1000-8)/Math.max(30,(m.duration||200)-20));e.style.top=Math.round(H0*.25-a*Math.max(0,h-H0*.45))+'px';return}
+  while(i+1<L.length&&L[i+1][0]<=p)i++;
+  for(k=i-1;k>=0;k--)if(L[k][1]){vor=L[k][1];break}
+  var n=-1;for(k=i+1;k<L.length;k++)if(L[k][1]){n=k;nach=L[k][1];break}
+  var leer=i<0||!L[i][1],von=i<0?0:L[i][0],w=leer&&n>=0&&L[n][0]-von>4000;s=text.key+'|'+i+'|'+w;
+  if(s!==textStand){textStand=s;txt($('glatt'));setz($('t0'),vor);setz($('t1'),leer?'':L[i][1]);setz($('t2'),nach);$('warte').style.display=w?'block':'none'}
+  if(w)$('wb').style.width=Math.max(0,100-(p-von)/(L[n][0]-von)*100)+'%'}
+function setz(e,t){txt(e,t);e.className=t.length>30?'lang':''}
+var vorher=uhr();
+function male(){
+  var jetzt=uhr(),dt=Math.min(.1,(jetzt-vorher)/1000);
+  (window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(f){setTimeout(f,33)})(male);
+  if(jetzt-vorher<25)return;vorher=jetzt;                  // rund 30 Bilder je Sekunde schont den Fernseher
+  hoere(jetzt,dt);var l=lies(jetzt);zeige(l,jetzt);
+  g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);if(d&&d.blackout)return;
+  g.globalAlpha=l.art==='karaoke'?.5:l.art==='cover'?.75:1;
+  if(l.visual==='kreis'){var vh=H/100;l.art==='cover'?BILD.kreis(.08*W+31*vh,H/2,29*vh,.32):BILD.kreis(W/2,H/2,H*.24)}
+  else BILD[l.visual]();g.globalAlpha=1}
+
+// ---------- Fernbedienung ----------
+function vollbild(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen}
+function gross(){var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(f&&!vollbild())try{f.call(e)}catch(x){}$('hinweis').style.display='none'}
+document.addEventListener('click',gross);document.addEventListener('keydown',function(e){if(e.keyCode===13)gross()});
+if((document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)&&!vollbild()){$('hinweis').style.display='block';setTimeout(function(){$('hinweis').style.display='none'},15000)}
+// Ein unsichtbares Video haelt den Bildschirmschoner fern
+var v=$('wach');function wach(){if(v.paused&&v.play)try{var p=v.play();if(p&&p['catch'])p['catch'](function(){})}catch(e){}}setInterval(wach,20000);v.addEventListener('ended',wach);
+hole();male();
+})();
+</script></body></html>

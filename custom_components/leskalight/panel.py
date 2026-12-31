@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
 from .geraet import GeraetFehler
+from .tv import EINSTELLUNG, Daten, Seite
 
 _LOGGER = logging.getLogger(__name__)
 DATEIEN = Path(__file__).parent / "frontend"
@@ -23,7 +24,7 @@ PFAD = "leskalight-pult"
 
 async def melde_an(hass: HomeAssistant) -> None:
     """Seite und Befehle anmelden."""
-    for befehl in (ws_live, ws_send, ws_music, ws_lyrics):
+    for befehl in (ws_live, ws_send, ws_music, ws_lyrics, ws_tv):
         websocket_api.async_register_command(hass, befehl)
     if "frontend" not in hass.config.components:
         return
@@ -36,10 +37,11 @@ async def melde_an(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths([StaticPathConfig(f"/{DOMAIN}_pult/{stand}", str(DATEIEN), True)])
     except RuntimeError:  # nach einem Austausch im laufenden Betrieb schon da
         _LOGGER.debug("Pfad fürs Lichtpult war schon angemeldet")
-    try:
-        hass.http.register_view(App(f"/{DOMAIN}_pult/{stand}"))
-    except RuntimeError:
-        _LOGGER.debug("App-Seite war schon angemeldet")
+    for seite in (App(f"/{DOMAIN}_pult/{stand}"), Seite(f"/{DOMAIN}_pult/{stand}"), Daten(f"/{DOMAIN}_pult/{stand}", _zentrale_oder_nichts)):
+        try:
+            hass.http.register_view(seite)
+        except RuntimeError:
+            _LOGGER.debug("%s war schon angemeldet", seite.url)
     frontend.async_remove_panel(hass, PFAD, warn_if_unknown=False)
     await panel_custom.async_register_panel(
         hass, PFAD, "leskalight-pult", "Lichtpult", "mdi:spotlight-beam", module_url=f"/{DOMAIN}_pult/{stand}/pult.js", embed_iframe=False
@@ -62,9 +64,13 @@ class App(HomeAssistantView):
         return web.Response(text=text.replace("@STAND@", self._stand), content_type="text/html", headers={"Cache-Control": "no-store"})
 
 
+def _zentrale_oder_nichts(hass: HomeAssistant) -> Any | None:
+    return next((e.runtime_data for e in hass.config_entries.async_loaded_entries(DOMAIN)), None)
+
+
 def _zentrale(hass: HomeAssistant) -> Any:
-    for eintrag in hass.config_entries.async_loaded_entries(DOMAIN):
-        return eintrag.runtime_data
+    if (z := _zentrale_oder_nichts(hass)) is not None:
+        return z
     raise HomeAssistantError("LeskaLight ist nicht erreichbar")
 
 
@@ -127,5 +133,36 @@ async def ws_music(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 
     async def tu() -> None:
         await _zentrale(hass).musik.tu(msg["action"], msg.get("value"))
+
+    await _antworte(connection, msg["id"], tu())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/tv",
+        vol.Optional("set"): EINSTELLUNG,
+        vol.Optional("allow"): str,
+        vol.Optional("forget", default=False): bool,
+        vol.Optional("run"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_tv(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Fernseher einstellen und koppeln."""
+
+    async def tu() -> dict[str, Any]:
+        tv = _zentrale(hass).tv
+        if "set" in msg:
+            await tv.stelle(msg["set"])
+        if "allow" in msg and not await tv.erlaube(msg["allow"]):
+            raise HomeAssistantError("Dieser Code ist abgelaufen")
+        if msg["forget"]:
+            await tv.vergiss()
+        if "run" in msg:
+            if msg["run"]:
+                tv.starte(hass)
+            else:
+                await tv.beende(hass)
+        return tv.stand(hass)
 
     await _antworte(connection, msg["id"], tu())

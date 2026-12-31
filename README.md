@@ -33,6 +33,13 @@ In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blacko
 
 Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffnen, einmal anmelden, dann Teilen → „Zum Home-Bildschirm“.
 
+## Fernseher
+
+Zeigt Cover, Songtext und eine Visualisierung in den Farben der Lampen. Läuft auch im Browser älterer LG-Fernseher (webOS 3). Eingestellt wird alles im Lichtpult über das Fernseher-Symbol.
+
+- **Vom iPad starten:** Den Fernseher in Home Assistant als „LG webOS TV“ einrichten, dann im Lichtpult „Auf dem Fernseher starten“.
+- **Von Hand:** Am Fernseher `http://<IP von Home Assistant>:8123/leskatv` öffnen und den angezeigten Code im Lichtpult bestätigen.
+
 ## Update installieren
 
 Die Firmware steckt im Paket der Home-Assistant-Integration. Nach dem Update der Integration zeigt Home Assistant „Firmware“ als Update an, und die LED blinkt immer zweimal kurz. Dann entweder in Home Assistant auf **Installieren** tippen oder **Pin 14 kurz mit GND verbinden**. Home Assistant überträgt die Firmware im Heimnetz, das Gerät braucht dafür kein Internet. Während der Übertragung bleibt das Licht stehen.
