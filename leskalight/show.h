@@ -14,14 +14,14 @@ inline float glitzer(uint32_t led, uint32_t ms, float menge) {
   float rest = 1 - (t & 511) / 512.0f; return rest * rest;
 }
 
-enum Bewegung : uint8_t { B_NONE, B_CIRCLE, B_FIGURE8, B_PAN_SWEEP, B_TILT_SWEEP, B_WAVE, B_CANCAN, B_FLY_OUT, B_BALLYHOO, BEWEGUNGEN };
-enum Dimmart : uint8_t { D_STATIC, D_PULSE, D_CHASE, D_BUILD, D_SPARKLE, D_STROBE, D_BLINDER, D_BLACKOUT, D_BREATHE, DIMMARTEN };
-enum Farbart : uint8_t { C_SOLID, C_SPLIT, C_ALTERNATE, C_CHASE, C_RAINBOW, C_FLICKER, FARBARTEN };
+enum Bewegung : uint8_t { B_NONE, B_CIRCLE, B_FIGURE8, B_PAN_SWEEP, B_TILT_SWEEP, B_WAVE, B_CANCAN, B_FLY_OUT, B_BALLYHOO, B_ROCKET, BEWEGUNGEN };
+enum Dimmart : uint8_t { D_STATIC, D_PULSE, D_CHASE, D_BUILD, D_SPARKLE, D_STROBE, D_BLINDER, D_BLACKOUT, D_BREATHE, D_ROCKET, D_POLICE, DIMMARTEN };
+enum Farbart : uint8_t { C_SOLID, C_SPLIT, C_ALTERNATE, C_CHASE, C_RAINBOW, C_FLICKER, C_ROCKET, C_BLUE, FARBARTEN };
 enum Rolle : uint8_t { R_ALL, R_MOVER, R_WASH, R_STROBE, R_EFFECT, R_PIXEL, R_FOG, ROLLEN };
 const char *const POSITION_NAME[] = {"up", "fan", "cross", "converge", "floor", "ceiling", "wall", "scatter"};
-const char *const BEWEGUNG_NAME[] = {"none", "circle", "figure8", "pan_sweep", "tilt_sweep", "wave", "cancan", "fly_out", "ballyhoo"};
-const char *const DIMMER_NAME[] = {"static", "pulse", "chase", "build", "sparkle", "strobe", "blinder", "blackout", "breathe"};
-const char *const FARBE_NAME[] = {"solid", "split", "alternate", "chase", "rainbow", "flicker"};
+const char *const BEWEGUNG_NAME[] = {"none", "circle", "figure8", "pan_sweep", "tilt_sweep", "wave", "cancan", "fly_out", "ballyhoo", "rocket"};
+const char *const DIMMER_NAME[] = {"static", "pulse", "chase", "build", "sparkle", "strobe", "blinder", "blackout", "breathe", "rocket", "police"};
+const char *const FARBE_NAME[] = {"solid", "split", "alternate", "chase", "rainbow", "flicker", "rocket", "blue"};
 const char *const FARBROLLE[] = {"primary", "accent", "background", "white"};
 const char *const QUELLE_NAME[] = {"", "energy", "bass", "loudness"};
 
@@ -42,7 +42,7 @@ struct Recipe {
 const int MAX_RECIPES = 3, MAX_CUES = 40, MAX_PALETTEN = 16, MAX_AUSWAHL = 16;
 struct Cue { char name[32]; uint8_t n; Recipe r[MAX_RECIPES]; };
 struct Farbe { float r, g, b; };
-const int MAX_WOERTER = 40;
+const int MAX_WOERTER = 64;
 struct Einwurf { char wort[14]; uint8_t cue, schlaege; };   // Wort im Songtext -> kurze Szene
 struct Palette { char name[24]; Farbe f[4]; };
 struct ShowDaten {
@@ -171,6 +171,7 @@ class Automatik {
   void starte(const ShowDaten *daten, uint32_t saat) { d = daten; zufall = saat | 1; cue = alt = -1; palette = alteFarbe = albumDa ? ALBUM : 0; festerCue = -1; einwurfBis = -1; einwurfLang = 0; }
   void waehleCue(int c) { if (d && c >= 0 && c < d->cues) { festerCue = c; } }
   void naechster() { weiter = true; }
+  bool glitzert() const { return !d || cue < 0 || d->cue[cue].r[0].farbe != C_BLUE; }   // Blaulicht ohne weisse Funken
   // Kurze Szene ueber allem, zum Beispiel Feuer bei "Fire". Danach geht es normal weiter.
   void wirfEin(int c, int schlaege) { if (d && c >= 0 && c < d->cues) { if (einwurfBis < 0) vorEinwurf = cue; festerCue = c; einwurfLang = schlaege; } }
   // Farben des laufenden Albums. Mit an = false gelten wieder die Paletten der Show.
@@ -274,6 +275,43 @@ class Automatik {
     return l > 1 ? (float)p / l : 0;
   }
 
+  // Feuerwerk: Jede Lampe ist eine Rakete, auf Lichterketten je zwoelf gedachte Lampen. Erst steigt sie auf, dann platzt sie und verglueht.
+  // Bewegung, Helligkeit und Farbe rechnen mit derselben Rakete, deshalb passen sie zusammen.
+  static constexpr float STEIGT = 0.35f; static const int KETTE = 24, FELD = 12;
+  struct Rakete { float steigt, brennt, ort; uint32_t nr, naechste; };   // steigt 0 bis 1, brennt -1 oder 0 bis 1, ort: Abstand zur Mitte
+  // Motoren brauchen Zeit zum Steigen: bei schnellen Liedern dauert eine Rakete doppelt so viele Schlaege
+  float steigzeit(float rate) const { while (rate * sekJeSchlag < 1.6f) rate *= 2; return rate; }
+  Rakete rakete(uint32_t saat, int i, int n, float rate) const {
+    bool kette = n >= KETTE; int k = kette ? i / FELD : i; if (!kette) rate = steigzeit(rate);
+    double s = schlag / rate - (kette ? streu(saat, 700 + k) : n > 1 ? (float)k / n : 0); uint32_t runde = (uint32_t)(long long)floor(s); float p = bruch(s);
+    auto nr = [&](uint32_t r) { return saat ^ (r * 7919u + k * 104729u); };
+    Rakete a; a.nr = nr(runde); a.naechste = nr(runde + 1); a.ort = kette ? i % FELD - (3.5f + 4 * streu(a.nr, 1)) : 0;
+    a.steigt = fminf(1, p / STEIGT); a.brennt = p < STEIGT ? -1 : (p - STEIGT) / (1 - STEIGT); return a;
+  }
+  float raketenlicht(const Rakete &a, int i, int n) const {
+    float u = a.brennt;
+    if (n < KETTE) {                                      // eine Lampe: leises Glimmen, Knall, Knistern
+      if (u < 0) return 0.08f + 0.2f * a.steigt * a.steigt;
+      float knistert = u > 0.2f && streu(a.nr, 50 + (uint32_t)(u * 24)) < 0.45f ? 0.3f : 1; return expf(-4.5f * u) * knistert;
+    }
+    if (u < 0) return fabsf(a.ort + 5 * (1 - a.steigt)) < 0.8f ? 0.45f : 0;   // Funke laeuft zur Mitte
+    float r = 6.5f * (1 - expf(-5 * u)), x = fabsf(a.ort), d = (x - r) / 1.3f, ring = expf(-d * d);
+    float glut = x < r ? 0.7f * streu(a.nr, 60 + i * 13 + (uint32_t)(u * 18)) : 0; return fminf(1, ring + glut) * expf(-2.8f * u);
+  }
+  static Farbe raketenfarbe(const Rakete &a) {
+    static const Farbe BUNT[] = {{1, 0, 0}, {1, .55f, 0}, {0, 1, .1f}, {.1f, .2f, 1}, {1, 0, .7f}, {0, .9f, 1}, {1, .85f, .5f}};
+    if (a.brennt < 0) return BUNT[1];
+    Farbe x = BUNT[(int)(streu(a.nr, 2) * 7)]; float w = a.brennt < 0.1f ? 1 - a.brennt * 10 : 0; return {x.r + (1 - x.r) * w, x.g + (1 - x.g) * w, x.b + (1 - x.b) * w};
+  }
+  // Blaulicht: Doppelblitz links, Doppelblitz rechts, einmal je Schlag. Auf Lichterketten wechseln sich Abschnitte ab.
+  float blaulicht(int i, int n) const {
+    double dauer = 1; while (dauer * sekJeSchlag < 0.4) dauer *= 2; while (dauer * sekJeSchlag > 0.9) dauer /= 2;
+    float p = bruch(schlag / dauer) * 2; int seite = (int)p; p -= seite;
+    bool dran = n < 2 || (n >= KETTE ? i / FELD : i) % 2 == seite;
+    if (!wahl.strobe) return dran ? 0.15f + 0.85f * sinf(TAU / 2 * p) : 0.15f;       // ohne Strobe: weich wie ein Drehlicht
+    return dran && (p < 0.26f || (p > 0.42f && p < 0.68f)) ? 1 : 0.05f;
+  }
+
   // Lampen mit getrennten Punkten koennen nicht mischen: eine Grundfarbe zeigen. Passen mehrere gleich gut (Weiss, Violett, Tuerkis),
   // wechseln sie sich im Takt ab, im Drop auf jedem Schlag, in ruhigen Teilen alle 16.
   Farbe einzeln(Farbe x) const {
@@ -326,6 +364,10 @@ class Automatik {
       case B_FLY_OUT: { float x = 0.5f - 0.5f * cosf(p); z.pan = 0; z.tilt = 65 - fminf(80 * gr, 2 * hoechstT) * x; break; }
       case B_BALLYHOO: { float a = streu(saat, 300 + i) * TAU, b = 0.8f + 0.4f * streu(saat, 400 + i); double t = schlag / rate * b * TAU;
         z.pan += fminf(1.4f * ap, hoechstP / 1.2f) * (float)sin(t + a); z.tilt = 25 + fminf(at, hoechstT / 1.65f) * (float)sin(1.37 * t + 2 * a); break; }
+      case B_ROCKET: { Rakete a = rakete(saat, i, n, rate); auto weich = [](float x) { x = grenze(x, 0, 1); return x * x * (3 - 2 * x); };
+        float oben = weich(a.steigt) - weich((a.brennt - 0.5f) * 2), neuPan = weich((a.brennt - 0.5f) * 2), hub = fminf(100 * gr, f.tiltTempo * steigzeit(rate) * sekJeSchlag * 0.19f);
+        float p0 = 40 * streu(a.nr, 3) - 20, p1 = 40 * streu(a.naechste, 3) - 20;
+        z.pan = 30 * reihe + p0 + (p1 - p0) * neuPan; z.tilt = 65 - hub * oben; break; }
       default: break;
     }
     z.tilt = grenze(z.tilt, -85, 85);
@@ -344,6 +386,8 @@ class Automatik {
         uint32_t k = (uint32_t)(long long)floor(schlag * je); st *= streu(saat + k, 500 + i) < 0.4f ? expf(-2.2f * bruch(schlag * je)) : 1 - dg; break; }
       case D_STROBE: st *= !wahl.strobe ? 0.75f : strobe(schlag, 1 / sekJeSchlag) ? 1 : 0; break;
       case D_BLACKOUT: st = 0; break;
+      case D_ROCKET: st *= raketenlicht(rakete(saat, i, n, dr), i, n); break;
+      case D_POLICE: st *= blaulicht(i, n); break;
       default: break;
     }
     z.dim = st;
@@ -361,6 +405,8 @@ class Automatik {
       double t = schlag * sekJeSchlag * 7 + i * 3.7; float fl = 0.6f + 0.25f * (float)sin(t) + 0.15f * (float)sin(2.3 * t + 1);
       x = {1, 0.18f + 0.3f * fl, 0}; z.dim *= 0.45f + 0.55f * fl;
     }
+    if (r->farbe == C_ROCKET) x = raketenfarbe(rakete(saat, i, n, dr));
+    if (r->farbe == C_BLUE) x = {0, 0, 1};
     if (f.getrennt) x = einzeln(x);
     z.r = x.r; z.g = x.g; z.b = x.b;
     z.uv = wert(r->uv, saat, 13); z.rot = wert(r->rotation, saat, 14);

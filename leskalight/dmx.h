@@ -146,7 +146,7 @@ void maleStreifen(const Fixture &f, const Zustand &z, int nr, int n) {
   Streifen &s = streifen[streifenN++]; s.ip = f.ip; s.leds = f.leds; s.ab = f.ab; s.hell = 0;
   bool show = modus == AUTO && !findeId && !blitzTaste && !strobeTaste && !blackout;
   // Je lebhafter die Musik, desto mehr einzelne LEDs glitzern
-  s.funkeln = !show ? z.funkeln : fmaxf(z.funkeln, automatik.teil == T_DROP ? 0.7f : automatik.teil == T_AUFBAU ? 0.45f : automatik.teil == T_GROOVE ? 0.3f : 0.12f);
+  s.funkeln = !show ? z.funkeln : !automatik.glitzert() ? 0 : fmaxf(z.funkeln, automatik.teil == T_DROP ? 0.7f : automatik.teil == T_AUFBAU ? 0.45f : automatik.teil == T_GROOVE ? 0.3f : 0.12f);
   for (int p = 0; p < WLED_PUNKTE; p++) {
     Zustand x = z;
     if (show) { x = automatik.lampe(f, nr * WLED_PUNKTE + p, n * WLED_PUNKTE); x.dim *= master; }

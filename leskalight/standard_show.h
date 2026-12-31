@@ -102,11 +102,18 @@ const char STANDARD_SHOW[] = R"JSON({"format":1,"name":"Party",
  {"group":"wash","dimmer":{"intensity":0.4},"color":{"use":["primary"]},"pixels":{"sparkle":0.15}}],
 "Hände hoch":[{"group":"mover","position":"floor","open":1,"movement":{"effect":"fly_out","size":1,"rate":4},"dimmer":{"intensity":1},"color":{"effect":"alternate","use":["white","primary"]}},
  {"group":"all","dimmer":{"effect":"pulse","size":0.7,"rate":1},"color":{"use":["accent"]},"rotation":0.7},
- {"group":"wash","dimmer":{"effect":"pulse","size":0.95,"rate":1},"color":{"use":["white"]},"pixels":{"effect":"run_up","rate":1}}]
+ {"group":"wash","dimmer":{"effect":"pulse","size":0.95,"rate":1},"color":{"use":["white"]},"pixels":{"effect":"run_up","rate":1}}],
+"Feuerwerk":[{"group":"mover","position":"floor","movement":{"effect":"rocket","size":0.6,"rate":4},"dimmer":{"effect":"rocket","rate":4},"color":{"effect":"rocket"}},
+ {"group":"all","dimmer":{"effect":"rocket","rate":2},"color":{"effect":"rocket"},"rotation":0.3},
+ {"group":"wash","dimmer":{"rate":2},"color":{"effect":"rocket"},"pixels":{"effect":"meteor","rate":1,"sparkle":0.6}}],
+"Blaulicht":[{"group":"mover","position":"wall","open":1,"movement":{"effect":"circle","size":0.45,"rate":4,"spread":1},"dimmer":{"effect":"police"},"color":{"effect":"blue"}},
+ {"group":"all","dimmer":{"effect":"police"},"color":{"effect":"blue"},"rotation":0.8}]
 },
 "bumps":{
 "fire":{"words":["fire","burn","burning","flame","flames","feuer","brennt","brennen","heiß"],"cue":"Feuer","beats":8},
 "thunder":{"words":["thunder","lightning","storm","donner","blitz","gewitter","sturm"],"cue":"Gewitter","beats":4},
 "sky":{"words":["sky","heaven","angel","stars","himmel","sterne","engel"],"cue":"Himmel","beats":8},
-"jump":{"words":["jump","hands up","put your hands","springt","hände hoch"],"cue":"Hände hoch","beats":8}
+"jump":{"words":["jump","hands up","put your hands","springt","hände hoch"],"cue":"Hände hoch","beats":8},
+"fireworks":{"words":["firework","fireworks","feuerwerk","rakete","raketen","rocket","rockets","explosion","explode","silvester","new year","neues jahr"],"cue":"Feuerwerk","beats":16},
+"police":{"words":["police","polizei","blaulicht","siren","sirens","sirene","sirenen","cops","tatütata"],"cue":"Blaulicht","beats":8}
 }})JSON";

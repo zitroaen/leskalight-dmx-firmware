@@ -16,7 +16,7 @@ int main() {
   if (!ShowLeser(m, sizeof m).lies(j, s)) { printf("Show: %s\n", m); return 1; }
   printf("%d Cues, %d Paletten, ShowDaten %u Bytes, Rig %u Bytes\n", s.cues, s.paletten, (unsigned)sizeof s, (unsigned)sizeof rig);
   std::set<int> benutzt; for (int t = 0; t < TEILE; t++) for (int i = 0; i < s.teilN[t]; i++) benutzt.insert(s.teil[t][i]);
-  SOLL((int)benutzt.size() == s.cues - 4); SOLL(s.woerter > 15);
+  SOLL((int)benutzt.size() == s.cues - 6); SOLL(s.woerter > 45 && s.woerter < MAX_WOERTER);
 
   // Zehn Minuten Automatik: Grenzen, Motortempo, Abwechslung, Wechsel auf dem Takt
   for (int lauf = 0; lauf < 6; lauf++) {
@@ -81,6 +81,23 @@ int main() {
   // Strobe: ganze Zahl je Schlag, beginnt auf dem Schlag, hoechstens 12 je Sekunde
   for (float bpm : {70, 90, 128, 165, 200}) { int n = 0; bool v = false; double bps = bpm / 60; for (double b = 0; b < 16; b += 0.001) { bool an = strobe(b, bps); n += an && !v; v = an; }
     SOLL(n % 16 == 0 && n / 16. * bps <= 12.01 && n / 16. * bps > 5.9 && strobe(3, bps)); }
+  // Feuerwerk und Blaulicht
+  { auto finde = [&](const char *n) { int i = 0; while (strcmp(s.cue[i].name, n)) i++; return i; };
+    Fixture kette = rig.f[0]; kette.rolle = R_PIXEL; kette.panTempo = kette.tiltTempo = 0;
+    for (float bpm : {80, 124, 170}) {
+      Automatik e; e.starte(&s, 4); e.wahl.wechsel = 0; e.schritt(0, bpm, T_GROOVE, false, .5f, .5f, .5f); e.waehleCue(finde("Feuerwerk"));
+      float vp[4], vt[4], maxP = 0, maxT = 0; int hell[4] = {}, knall[4] = {}; bool v[4] = {}; long an = 0, alle = 0; std::set<int> farben; FILE *bild = bpm == 124 ? fopen("/tmp/feuerwerk.ppm", "wb") : nullptr; if (bild) fprintf(bild, "P6 96 480 255\n");
+      for (int i = 0; i < 40 * 40; i++) { double b = i / 40. * bpm / 60; e.schritt(b, bpm, T_GROOVE, false, .5f, .5f, .5f);
+        for (int f = 0; f < 4; f++) { Zustand z = e.lampe(rig.f[f], f, 4); if (b > 3) { maxP = fmaxf(maxP, fabsf(z.pan - vp[f]) * 40); maxT = fmaxf(maxT, fabsf(z.tilt - vt[f]) * 40); } vp[f] = z.pan; vt[f] = z.tilt;
+          if (z.dim > .8f && !v[f]) { knall[f]++; SOLL(b < 3 || z.tilt < 25); farben.insert((int)(z.r * 3) * 16 + (int)(z.g * 3) * 4 + (int)(z.b * 3)); } v[f] = z.dim > .5f; hell[f] += z.dim > .5f; }
+        for (int p = 0; p < 96; p++) { Zustand z = e.lampe(kette, p, 96); SOLL(z.dim >= 0 && z.dim <= 1.001f && z.r <= 1.001f); an += z.dim > .3f; alle++; if (bild && i >= 200 && i < 680) for (float c : {z.r, z.g, z.b}) fputc((int)(255 * sqrtf(grenze(c * z.dim * z.dim, 0, 1))), bild); } }
+      if (bild) fclose(bild);
+      printf("Feuerwerk %3.0f BPM: Raketen je Kopf %d, Pan %.0f und Tilt %.0f Grad/s, Kette an %.0f %%\n", bpm, knall[0], maxP, maxT, 100. * an / alle);
+      SOLL(maxP < 200 && maxT < 240 && an * 100 / alle > 6 && an * 100 / alle < 50); for (int k : knall) SOLL(k >= 7);
+      Automatik p; p.starte(&s, 4); p.wahl.wechsel = 0; p.schritt(0, bpm, T_GROOVE, false, .5f, .5f, .5f); p.waehleCue(finde("Blaulicht")); int links = 0, rechts = 0;
+      for (int i = 0; i < 4000; i++) { double b = i / 40. * bpm / 60; p.schritt(b, bpm, T_GROOVE, false, .5f, .5f, .5f); if (b < 2) continue; Zustand x = p.lampe(rig.f[0], 0, 4), y = p.lampe(rig.f[1], 1, 4);
+        SOLL(x.b == 1 && x.r == 0 && x.g == 0); SOLL(!(x.dim > .5f && y.dim > .5f)); links += x.dim > .5f; rechts += y.dim > .5f; SOLL(!p.glitzert()); }
+      SOLL(links > 700 && rechts > 700); } }
   // Fehlerhafte Shows
   const std::string g = STANDARD_SHOW;
   SOLL(!lies("{}")); SOLL(!lies(ersetze(g, "\"Welle\",\"Kreise\"", "\"Gibtsnicht\",\"Kreise\""))); SOLL(!lies(ersetze(g, "#0020ff", "blau")));

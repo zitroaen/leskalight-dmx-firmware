@@ -188,7 +188,7 @@ class Lichtpult extends HTMLElement{
     const look=c=>{const b=h('button',{class:'wahl',onclick:()=>{S().cue=c;S().mode='auto';this.sende({cue:c});this.frisch()}},c);this.schau(()=>b.setAttribute('aria-pressed',S().mode==='auto'&&S().cue===c));return b};
     const drin=new Set(Object.values(this.show.sections).flat()),extra=this.show.cues.filter((c,i)=>!drin.has(i));
     const farben=[['','Automatisch',null],...this.show.palettes.map(p=>[p.name,p.name,p.colors])].map(([w,t,f])=>{const m=h('span',{},(f||['#444','#666','#888']).map(x=>h('i',{style:'background:'+x}))),n=h('div',{},t),b=h('button',{class:'wahl farbe',onclick:()=>this.setze({palette:w})},m,n);this.schau(()=>{b.setAttribute('aria-pressed',S().set.palette===w);if(!w){(S().cover||[]).forEach((x,i)=>{if(m.children[i])m.children[i].style.background=S().album?x:['#444','#666','#888'][i]});n.textContent=S().album?'Album-Cover':'Automatisch'}});return b});
-    const looks=h('div',{class:'looks'},extra.length>0&&[h('h2',{},'Momente (8 Schläge)'),h('div',{class:'gitter'},extra.map(c=>h('button',{onclick:()=>this.sende({scene:c,beats:8})},c)))],
+    const looks=h('div',{class:'looks'},extra.length>0&&[h('h2',{},'Momente'),h('div',{class:'gitter'},extra.map(c=>h('button',{onclick:()=>this.sende({scene:c,beats:((this.show.words||[]).find(w=>w[1]===c)||[])[2]||8})},c)))],
       Object.entries(TEILE).map(([k,t])=>[h('h2',{},t),h('div',{class:'gitter'},(this.show.sections[k]||[]).map(i=>look(this.show.cues[i])))]),h('h2',{},'Farben'),h('div',{class:'gitter'},farben));
     const alt=this.wurzel.querySelector('.looks'),rollen=alt?alt.scrollTop:0;
     this.wurzel.replaceChildren(
