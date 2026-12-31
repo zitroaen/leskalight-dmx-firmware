@@ -1,7 +1,7 @@
 {
   "domain": "leskalight",
   "name": "LeskaLight DMX",
-  "after_dependencies": ["music_assistant", "ai_task"],
+  "after_dependencies": ["music_assistant", "ai_task", "frontend"],
   "codeowners": ["@zitroaen"],
   "config_flow": true,
   "documentation": "https://github.com/zitroaen/leskalight-dmx-firmware",

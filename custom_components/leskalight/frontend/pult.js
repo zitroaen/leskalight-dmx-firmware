@@ -1,0 +1,143 @@
+// Lichtpult fuer Home Assistant und als App auf dem Home-Bildschirm. Braucht nur "ruf(nachricht)" zum Server.
+const {macheBuehne}=await import('./buehne.js'+new URL(import.meta.url).search);
+const TEILE={calm:'Ruhig',groove:'Groove',build:'Aufbau',drop:'Drop'};
+const h=(tag,a,...k)=>{const e=document.createElement(tag);for(const[n,v]of Object.entries(a||{}))n.startsWith('on')?e.addEventListener(n.slice(2),v):v!=null&&v!==false&&e.setAttribute(n,v===true?'':v);e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e};
+const svg=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.append(p);return s};
+const ZEICHEN={vor:'M6 5v14l9-7zM16.5 5h2.5v14h-2.5z',zurueck:'M18 5v14l-9-7zM5 5h2.5v14H5z',spiel:'M7 4.5v15l12.5-7.5z',pause:'M6.5 5h4v14h-4zM13.500 5h4v14h-4z',voll:'M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z',menue:'M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z'};
+const zeit=s=>s==null||s<0?'':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const CSS=`
+:host{--bg:#0c0d13;--karte:#171923;--el:#262a3a;--rand:#363c52;--text:#f0f1f7;--leise:#a9b0c5;--akz:#ffbf3f;--rot:#ff5b4d;
+ display:block;height:100%;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:var(--el);border:0;border-radius:.8rem;min-height:3rem;padding:.4rem .8rem;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.35)}button:disabled{opacity:.4}:focus-visible{outline:2px solid var(--akz);outline-offset:2px}
+svg{width:1.6rem;height:1.6rem;fill:currentColor;display:block;margin:auto}
+.pult{height:100%;display:grid;gap:.7rem;padding:calc(.7rem + env(safe-area-inset-top)) calc(.7rem + env(safe-area-inset-right)) calc(.7rem + env(safe-area-inset-bottom)) calc(.7rem + env(safe-area-inset-left));
+ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 5.2rem 5.2rem;grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"buehne tasten licht musik" "lied tasten licht musik"}
+.buehne{grid-area:buehne;position:relative;min-height:0;border-radius:1rem;overflow:hidden;background:#050609}
+.buehne canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.oben{position:absolute;top:.7rem;left:.9rem;right:.7rem;display:flex;align-items:flex-start;gap:.5rem;pointer-events:none}.oben>div{flex:1;min-width:0;text-shadow:0 1px 6px #000}.oben button{pointer-events:auto;min-width:3rem;padding:.3rem;background:#262a3acc}
+.oben b{display:block;font-size:1.5rem;line-height:1.15}.leise{color:var(--leise);font-size:.95rem}
+.fehler{position:absolute;left:.9rem;bottom:.8rem;color:var(--rot);font-weight:600;text-shadow:0 1px 4px #000}
+.lied{grid-area:lied;background:var(--karte);border-radius:1rem;padding:.8rem;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem .9rem;align-items:center}
+.lied img{width:5.4rem;height:5.4rem;border-radius:.6rem;object-fit:cover;background:var(--el);display:block}
+.lied b{display:block;font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lied .leise{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lauf{display:flex;gap:.6rem;align-items:center;font-variant-numeric:tabular-nums;margin-top:.3rem}.lauf>div{flex:1;height:.4rem;border-radius:.2rem;background:var(--el);overflow:hidden}.lauf i{display:block;height:100%;background:var(--akz);width:0}
+.knoepfe{grid-column:1/-1;display:flex;gap:.5rem;margin-top:.5rem}.knoepfe button{flex:1;min-height:3.4rem}.knoepfe .breit{flex:2.2;font-weight:600}
+.tasten{grid-area:tasten;min-height:0;display:flex;flex-direction:column;gap:.7rem}
+.pads{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}.pads button{min-height:5rem;font-weight:700;font-size:1.05rem;touch-action:none}
+.pads small{display:block;font-weight:400;font-size:.82rem;color:var(--leise)}.pads .an{background:#fff;color:#111}.pads .an small{color:#333}
+.dunkel[aria-pressed=true]{background:var(--rot);color:#250300}.dunkel[aria-pressed=true] small{color:#4d0a04}
+.wahl[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--akz);background:#3a3320}
+.tempo{grid-column:span 3}.mitnebel .tempo{grid-column:span 2}.dunkel{color:#ff8c81;box-shadow:inset 0 0 0 2px #ff5b4d80}
+.tempo b{font-size:1.7rem;line-height:1;font-variant-numeric:tabular-nums;display:block}.tempo.schlag{box-shadow:inset 0 0 0 2px var(--akz)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.35rem}.seg button{color:var(--leise);padding:.3rem}.seg button[aria-pressed=true]{color:var(--text);font-weight:650}
+.looks{flex:1;min-height:0;overflow-y:auto;background:var(--karte);border-radius:1rem;padding:.7rem;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+h2{font-size:.92rem;font-weight:600;color:var(--leise);margin:.9rem 0 .4rem}h2:first-child{margin-top:0}
+.gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr));gap:.45rem}.gitter button{padding:.35rem .5rem;font-size:.95rem;line-height:1.2;min-height:3.1rem}
+.farbe{display:flex;align-items:center;gap:.5rem;text-align:left}.farbe span{display:flex;width:1.3rem;height:1.3rem;border-radius:50%;overflow:hidden;flex:none}.farbe i{flex:1}
+.fader{display:flex;flex-direction:column;gap:.45rem;align-items:center;min-height:0}.fader>span{font-size:.9rem;color:var(--leise)}.fader>b{font-variant-numeric:tabular-nums}
+.bahn{flex:1;width:100%;min-height:8rem;border-radius:1rem;background:var(--karte);position:relative;overflow:hidden;touch-action:none;cursor:ns-resize}
+.bahn i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#b97f12,var(--akz))}.bahn::after{content:"";position:absolute;left:18%;right:18%;height:.35rem;border-radius:.2rem;background:#fff;bottom:calc(var(--w,0%) * .97 + .1rem)}
+.text{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:.5em;padding:4.5rem 1.5rem 1.5rem;background:linear-gradient(#05060900,#050609b0 25%,#050609b0);pointer-events:none;overflow:hidden;font-size:clamp(1.2rem,3.4vw,2.6rem);line-height:1.2;font-weight:650;text-shadow:0 2px 12px #000}
+.text div{color:#b4bace;transition:color .2s;text-wrap:balance}.text .jetzt{color:#fff;font-size:1.3em}.text .weg{color:#8a90a5}.text.glatt{display:block;overflow-y:auto;pointer-events:auto;white-space:pre-wrap;font-size:1.25rem;font-weight:500;line-height:1.6;-webkit-overflow-scrolling:touch}
+.text .balken{width:min(22rem,60%);height:.5rem;border-radius:.3rem;background:#ffffff30;overflow:hidden}.text .balken i{display:block;height:100%;background:var(--akz)}
+.pult.karaoke{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"buehne" "lied"}.karaoke .tasten,.karaoke .fader{display:none}.karaoke .text{font-size:clamp(1.5rem,5.4vw,4.4rem)}
+.musik i{background:linear-gradient(0deg,#1f6f8a,#54c7ec)}.licht{grid-area:licht}.musik{grid-area:musik}
+@media(max-width:62rem),(orientation:portrait){.pult{grid-template-columns:minmax(0,1fr) 4.6rem 4.6rem;grid-template-rows:minmax(9rem,32%) auto minmax(0,1fr);grid-template-areas:"buehne buehne buehne" "lied lied lied" "tasten licht musik"}}
+@media(max-width:40rem){.pult{gap:.5rem;grid-template-columns:minmax(0,1fr) 3.2rem 3.2rem}.pads{grid-template-columns:repeat(2,1fr)}.tempo,.mitnebel .tempo{grid-column:span 2}.pads button{min-height:3.8rem;font-size:.95rem}.lied img{width:3.6rem;height:3.6rem}.knoepfe button{padding:.3rem;font-size:.9rem}}
+@media(max-height:46rem) and (orientation:landscape){.pads button{min-height:4rem}.lied img{width:4rem;height:4rem}}
+`;
+class Lichtpult extends HTMLElement{
+  constructor(){super();this.attachShadow({mode:'open'});this.st=null;this.beob=[];this.offen=[];this.sendet=false;this.zuletzt=0}
+  // In Home Assistant kommt "hass" von aussen, in der App setzt app.html "ruf" selbst
+  set hass(w){this._hass=w;if(!this.ruf)this.ruf=n=>this._hass.callWS(n);this.beginne()}
+  set narrow(w){this._schmal=w;if(this.menue)this.menue.hidden=!this._hass}
+  connectedCallback(){this.da=true;if(this.ruf)this.beginne();if(this.st){this.b&&this.b.starte();this.runde()}
+    const wach=async()=>{try{if(!document.hidden)this.sperre=await navigator.wakeLock.request('screen')}catch(e){}};wach();this.wach=wach;document.addEventListener('visibilitychange',wach)}
+  disconnectedCallback(){this.da=false;document.removeEventListener('visibilitychange',this.wach);this.sperre&&this.sperre.release().catch(()=>0)}
+  async beginne(){if(this.begonnen)return;this.begonnen=true;
+    this.shadowRoot.append(h('style',{},CSS),this.wurzel=h('div',{class:'pult'},h('div',{class:'buehne'},this.netz=h('div',{class:'fehler',role:'status'},'Verbinde …'))));
+    while(this.da!==false){try{const d=await this.ruf({type:'leskalight/live',all:true});this.rig=d.rig;this.show=d.show;this.nimm(d);this.baue();break}catch(e){this.netz.textContent=e.message||'Keine Verbindung';await new Promise(r=>setTimeout(r,2000))}}
+    this.runde()}
+  nimm(d){const s=d.live,LEER=a=>({id:a[0],dim:a[1],r:a[2],g:a[3],b:a[4],uv:a[5],strobe:a[6],rot:a[7],pan:a[8],tilt:a[9],fx:a[10]||'none',fxSec:a[11]||2,sparkle:a[12]||0});
+    s.out=s.out.map(LEER);s.um=performance.now();this.st=s;this.mu=d.music;this.muUm=performance.now();if(this.b)this.b.zeige(this.rig,s)}
+  async runde(){const nr=this.nr=(this.nr||0)+1;let n=0;
+    while(this.da&&nr===this.nr){
+      if(!document.hidden&&!this.sendet&&!this.offen.length&&Date.now()-this.zuletzt>250){const t0=Date.now();
+        try{const alles=n++%80===79,d=await this.ruf({type:'leskalight/live',all:alles});
+          if(alles&&(JSON.stringify(d.rig)!==JSON.stringify(this.rig)||d.show.name!==this.show.name)){this.rig=d.rig;this.show=d.show;this.nimm(d);this.baue()}
+          else if(this.zuletzt<=t0){this.nimm(d);this.frisch()}
+          this.netz.textContent=''}catch(e){this.netz.textContent=e.message||'Keine Verbindung';await new Promise(r=>setTimeout(r,1200))}}
+      await new Promise(r=>setTimeout(r,110))}}
+  sende(d){const v=this.offen.at(-1);v&&v.set&&d.set&&Object.keys(d).length===1?Object.assign(v.set,d.set):this.offen.push(d);this.pumpe()}
+  async pumpe(){if(this.sendet)return;this.sendet=true;while(this.offen.length){try{await this.ruf({type:'leskalight/send',data:this.offen.shift()})}catch(e){this.offen=[];this.netz.textContent=e.message}this.zuletzt=Date.now()}this.sendet=false}
+  async spiele(action,value){try{await this.ruf({type:'leskalight/music',action,...(value===undefined?{}:{value})})}catch(e){this.netz.textContent=e.message;setTimeout(()=>this.netz.textContent='',3000)}}
+  setze(o){Object.assign(this.st.set,o);this.sende({set:o});this.frisch()}
+  frisch(){this.beob.forEach(f=>f())}
+  schau(f){this.beob.push(f);f()}
+  // Songtext: die laufende Zeile gross, davor und danach je ein bis zwei
+  async singe(){const m=this.mu,t=this.text;
+    if(!this.singt||!m||!m.karaoke){t.hidden=true;if(this.singt&&(!m||m.state!=='playing'&&!m.karaoke)&&this.textKey){this.textKey=null}return}
+    t.hidden=false;if(this.textKey!==m.lyrics){this.textKey=m.lyrics;this.zeilen=null;t.replaceChildren();try{const d=await this.ruf({type:'leskalight/lyrics'});if(d.key!==this.textKey)return void(this.textKey=null);this.zeilen=d}catch(e){this.textKey=null;return}this.textStand=null}
+    const d=this.zeilen;if(!d)return;t.classList.toggle('glatt',!d.lines.length);
+    if(!d.lines.length){if(this.textStand!=='glatt'){this.textStand='glatt';t.textContent=d.plain||''}return}
+    const p=(m.elapsed||0)*1000+(m.state==='playing'?performance.now()-this.muUm:0)+250,L=d.lines;let i=-1;while(i+1<L.length&&L[i+1][0]<=p)i++;
+    // Vor dem Einsatz und in Pausen ab vier Sekunden zaehlt ein Balken herunter
+    const leer=i<0||!L[i][1],n=L.findIndex((z,j)=>j>i&&z[1]),wartet=leer&&n>=0&&L[n][0]-(i<0?0:L[i][0])>4000;
+    if(this.textStand!==i+'|'+wartet){this.textStand=i+'|'+wartet;const vor=L.slice(0,Math.max(0,i)).filter(z=>z[1]).slice(-1),nach=L.slice(i+1).filter(z=>z[1]).slice(0,2);
+      t.replaceChildren(...vor.map(z=>h('div',{class:'weg'},z[1])),leer?wartet?h('div',{class:'balken'},this.balken=h('i')):'':h('div',{class:'jetzt'},L[i][1]),...nach.map(z=>h('div',{},z[1])))}
+    if(wartet){const a=i<0?0:L[i][0];this.balken.style.width=Math.max(0,100-(p-a)/(L[n][0]-a)*100)+'%'}}
+  halte(name,klein,bump){let uhr;const e=h('button',{},name,h('small',{},klein)),an=()=>{if(uhr)return;e.classList.add('an');this.sende({bump,hold:1500});uhr=setInterval(()=>this.sende({bump,hold:1500}),600)},aus=()=>{if(!uhr)return;clearInterval(uhr);uhr=0;e.classList.remove('an');this.sende({bump:''})};
+    e.addEventListener('pointerdown',v=>{e.setPointerCapture(v.pointerId);an()});for(const x of['pointerup','pointercancel','lostpointercapture','blur'])e.addEventListener(x,aus);
+    e.addEventListener('keydown',v=>{if((v.key===' '||v.key==='Enter')&&!v.repeat){v.preventDefault();an()}});e.addEventListener('keyup',aus);e.addEventListener('contextmenu',v=>v.preventDefault());return e}
+  fader(klasse,name,lies,tu){let zieht=false,ziel=0;const zahl=h('b'),i=h('i'),bahn=h('div',{class:'bahn',role:'slider',tabindex:0,'aria-label':name,'aria-orientation':'vertical','aria-valuemin':0,'aria-valuemax':100},i),
+      mal=v=>{const p=v==null?0:v;bahn.style.setProperty('--w',p+'%');i.style.height=p+'%';zahl.textContent=v==null?'–':p+' %';bahn.setAttribute('aria-valuenow',p)},
+      stelle=v=>{ziel=Math.max(0,Math.min(100,Math.round(v)));mal(ziel);tu(ziel)},nach=e=>{const r=bahn.getBoundingClientRect();stelle((r.bottom-e.clientY)/r.height*104-2)};
+    bahn.addEventListener('pointerdown',e=>{if(lies()==null)return;zieht=true;bahn.setPointerCapture(e.pointerId);nach(e)});bahn.addEventListener('pointermove',e=>zieht&&nach(e));
+    for(const x of['pointerup','pointercancel','lostpointercapture'])bahn.addEventListener(x,()=>{if(zieht){zieht=false;bahn.ruhe=Date.now()}});
+    bahn.addEventListener('keydown',e=>{const d={ArrowUp:5,ArrowDown:-5}[e.key];if(d&&lies()!=null){e.preventDefault();stelle(lies()+d)}});
+    this.schau(()=>{if(!zieht&&Date.now()-(bahn.ruhe||0)>1500)mal(lies())});return h('div',{class:'fader '+klasse},h('span',{},name),bahn,zahl)}
+  baue(){
+    this.beob=[];const S=()=>this.st,M=()=>this.mu;let vorRuhe=32;
+    this.b=macheBuehne(this.shadowRoot);this.b.zeige(this.rig,this.st);
+    const cue=h('b'),info=h('div',{class:'leise'}),puls=h('i',{id:'puls',hidden:true});
+    this.schau(()=>{const s=S(),a=s.mode==='auto';cue.textContent=s.blackout?'Blackout':a?s.cue||'Show startet':s.mode==='manual'?'Handbetrieb':s.mode==='test'?'Testablauf':'Show ist aus';info.textContent=a?({silence:'Pause',...TEILE}[s.part]||'')+' · '+s.pal:''});
+    const voll=h('button',{'aria-label':'Vollbild',onclick:()=>{const d=document,e=d.fullscreenElement||d.webkitFullscreenElement;e?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(this.requestFullscreen||this.webkitRequestFullscreen).call(this)}},svg(ZEICHEN.voll));
+    voll.hidden=!(this.requestFullscreen||this.webkitRequestFullscreen)||navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+    this.menue=h('button',{'aria-label':'Menü von Home Assistant',hidden:!this._hass,onclick:()=>this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}))},svg(ZEICHEN.menue));
+    this.netz=h('div',{class:'fehler',role:'status'});
+    // Musik
+    const bild=h('img',{alt:''}),titel=h('b'),wer=h('div',{class:'leise'}),kommt=h('div',{class:'leise'}),lauf=h('i'),ist=h('span',{class:'leise'}),soll=h('span',{class:'leise'}),spiel=h('button',{'aria-label':'Abspielen oder Pause',onclick:()=>this.spiele('play_pause')}),
+      blende=h('button',{class:'breit',onclick:()=>{blende.disabled=true;this.spiele('fade_next')}},'Ausblenden & weiter'),fade=h('button',{class:'wahl',onclick:()=>{const w=!M().crossfade;M().crossfade=w;this.frisch();this.spiele('crossfade',w)}},'Übergänge'),
+      sing=h('button',{class:'wahl',onclick:()=>{this.singt=!this.singt;this.wurzel.classList.toggle('karaoke',this.singt);this.frisch()}},'Karaoke'),
+      musik=[h('button',{'aria-label':'Voriger Titel',onclick:()=>this.spiele('previous')},svg(ZEICHEN.zurueck)),spiel,h('button',{'aria-label':'Nächster Titel',onclick:()=>this.spiele('next')},svg(ZEICHEN.vor)),blende,fade,sing];
+    let zeichen;this.schau(()=>{const m=M(),l=m&&m.state==='playing';titel.textContent=m&&m.title||'Keine Musik';wer.textContent=m?[m.artist,m.player].filter(Boolean).join(' · '):'Starte Musik in Music Assistant';kommt.textContent=m&&m.next?'Danach: '+m.next:'';
+      const u=m&&m.image||'';if(bild.dataset.u!==u){bild.dataset.u=u;u?bild.src=u:bild.removeAttribute('src')}
+      if(zeichen!==l){zeichen=l;spiel.replaceChildren(svg(l?ZEICHEN.pause:ZEICHEN.spiel))}
+      const e=m&&m.elapsed!=null?m.elapsed+(l?(performance.now()-this.muUm)/1000:0):null,d=m&&m.duration;ist.textContent=zeit(e);soll.textContent=zeit(d);lauf.style.width=d&&e!=null?Math.min(100,e/d*100)+'%':0;
+      musik.forEach(b=>b.disabled=!m);blende.disabled=!m||m.fading;blende.textContent=m&&m.fading?'Blendet …':'Ausblenden & weiter';fade.hidden=!m||m.crossfade==null;sing.hidden=!m||!m.karaoke;sing.setAttribute('aria-pressed',this.singt);fade.setAttribute('aria-pressed',!!(m&&m.crossfade))});
+    // Tasten
+    const dunkel=h('button',{class:'dunkel',onclick:()=>{S().blackout=!S().blackout;this.sende({blackout:S().blackout});this.frisch()}},'Blackout',h('small',{},'alles dunkel'));this.schau(()=>dunkel.setAttribute('aria-pressed',S().blackout));
+    const bpm=h('b'),tippe=h('button',{class:'tempo'},bpm,h('small',{},'im Takt tippen'));tippe.addEventListener('pointerdown',()=>this.sende({tap:true}));tippe.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat)this.sende({tap:true})});this.schau(()=>{bpm.textContent=Math.round(S().bpm)});
+    const ruhig=()=>S().cue==='Ruhe'&&S().set.change===0,ruhe=h('button',{class:'wahl',onclick:()=>{if(ruhig()){S().cue='';this.sende({set:{change:vorRuhe}});this.sende({next:true});S().set.change=vorRuhe}else{vorRuhe=S().set.change||32;S().cue='Ruhe';S().set.change=0;this.sende({cue:'Ruhe'});this.sende({set:{change:0}})}this.frisch()}},'Ruhe',h('small',{},'für Ansagen'));this.schau(()=>ruhe.setAttribute('aria-pressed',ruhig()));
+    const steht=h('button',{class:'wahl',onclick:()=>this.setze({change:S().set.change?0:32})},'Halten',h('small',{},'Look bleibt'));this.schau(()=>steht.setAttribute('aria-pressed',S().set.change===0&&!ruhig()));
+    const weiter=h('button',{onclick:()=>this.sende(S().mode==='auto'?{next:true}:{mode:'auto'})});this.schau(()=>weiter.replaceChildren(S().mode==='auto'?'Nächster Look':'Show starten',h('small',{},S().mode==='auto'?'auf dem Schlag':'Automatik an')));
+    const nebel=this.rig.types.some(t=>t.role==='fog'&&this.rig.fixtures.some(f=>f.type===t.id))&&h('button',{onclick:()=>this.sende({smoke:3})},'Nebel',h('small',{},'3 Sekunden'));
+    const energie=h('div',{class:'seg',role:'group','aria-label':'Energie'},[['calm','Ruhig'],['auto','Automatisch'],['full','Voll']].map(([w,t])=>{const b=h('button',{class:'wahl',onclick:()=>this.setze({energy:w})},t);this.schau(()=>b.setAttribute('aria-pressed',S().set.energy===w));return b}));
+    const look=c=>{const b=h('button',{class:'wahl',onclick:()=>{S().cue=c;S().mode='auto';this.sende({cue:c});this.frisch()}},c);this.schau(()=>b.setAttribute('aria-pressed',S().mode==='auto'&&S().cue===c));return b};
+    const drin=new Set(Object.values(this.show.sections).flat()),extra=this.show.cues.filter((c,i)=>!drin.has(i));
+    const farben=[['','Automatisch',null],...this.show.palettes.map(p=>[p.name,p.name,p.colors])].map(([w,t,f])=>{const m=h('span',{},(f||['#444','#666','#888']).map(x=>h('i',{style:'background:'+x}))),n=h('div',{},t),b=h('button',{class:'wahl farbe',onclick:()=>this.setze({palette:w})},m,n);this.schau(()=>{b.setAttribute('aria-pressed',S().set.palette===w);if(!w){(S().cover||[]).forEach((x,i)=>{if(m.children[i])m.children[i].style.background=S().album?x:['#444','#666','#888'][i]});n.textContent=S().album?'Album-Cover':'Automatisch'}});return b});
+    const looks=h('div',{class:'looks'},extra.length>0&&[h('h2',{},'Momente (8 Schläge)'),h('div',{class:'gitter'},extra.map(c=>h('button',{onclick:()=>this.sende({scene:c,beats:8})},c)))],
+      Object.entries(TEILE).map(([k,t])=>[h('h2',{},t),h('div',{class:'gitter'},(this.show.sections[k]||[]).map(i=>look(this.show.cues[i])))]),h('h2',{},'Farben'),h('div',{class:'gitter'},farben));
+    const alt=this.wurzel.querySelector('.looks'),rollen=alt?alt.scrollTop:0;
+    this.wurzel.replaceChildren(
+      h('div',{class:'buehne'},this.b.element,this.text=h('div',{class:'text',hidden:true}),h('div',{class:'oben'},h('div',{},cue,info),voll,this.menue),this.netz,puls),
+      h('div',{class:'lied'},bild,h('div',{},titel,wer,kommt,h('div',{class:'lauf'},ist,h('div',{},lauf),soll)),h('div',{class:'knoepfe'},musik)),
+      h('div',{class:'tasten'},h('div',{class:'pads'+(nebel?' mitnebel':'')},dunkel,this.halte('Blitz','halten','flash'),this.halte('Strobe','halten','strobe'),weiter,steht,ruhe,tippe,nebel),energie,looks),
+      this.fader('licht','Licht',()=>Math.round(S().set.master*100),v=>{S().set.master=v/100;this.sende({set:{master:v/100}})}),
+      this.fader('musik','Musik',()=>M()&&M().volume,(()=>{let uhr,z=0;return v=>{if(M())M().volume=v;clearTimeout(uhr);const los=()=>{z=Date.now();this.spiele('volume',v)};Date.now()-z>250?los():uhr=setTimeout(los,250)}})()));
+    looks.scrollTop=rollen;this.b.starte();this.textKey=this.textStand=null;this.schau(()=>this.singe());
+    const takt=()=>{if(!this.da||this.tippe!==tippe)return;const s=S(),p=s.beat+(performance.now()-s.um)/60000*s.bpm;tippe.classList.toggle('schlag',p-Math.floor(p)<.25);requestAnimationFrame(takt)};this.tippe=tippe;takt()}
+}
+if(!customElements.get('leskalight-pult'))customElements.define('leskalight-pult',Lichtpult);

@@ -10,13 +10,15 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, PLATFORMS
 from .geraet import GeraetFehler
+from .panel import melde_an
 from .zentrale import LeskaEintrag, Zentrale
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Aktionen anmelden."""
+    """Aktionen und das Lichtpult anmelden."""
+    await melde_an(hass)
 
     def zentrale() -> Zentrale:
         for eintrag in hass.config_entries.async_loaded_entries(DOMAIN):

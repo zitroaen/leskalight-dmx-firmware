@@ -353,3 +353,73 @@ async def test_nach_updates_suchen(hass, geraet, monkeypatch):
     hass.states.async_set("update.paket", "off", {"domain": "leskalight", "repository": "a/b", "error": None})
     hass.services.async_register("best_store", "refresh", lambda c: None)
     assert "Alles aktuell" in await druecke()
+
+
+def test_buehne_aktuell():
+    """Die 3D-Ansicht fürs Lichtpult stammt aus der Oberfläche des Geräts: tools/buehne.py ausführen, wenn das hier fehlschlägt."""
+    import importlib.util
+    from pathlib import Path
+
+    s = importlib.util.spec_from_file_location("buehne", Path(__file__).parent.parent / "tools/buehne.py")
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    assert m.ZIEL.read_text(encoding="utf-8") == m.baue()
+
+
+async def test_lichtpult(hass, geraet, hass_ws_client, monkeypatch):
+    """Befehle fürs Lichtpult: Stand, Licht, Musik mit Ausblenden, Songtext."""
+    from custom_components.leskalight import spieler as sp
+
+    e = await richte_ein(hass, geraet)
+    z = e.runtime_data
+    ws = await hass_ws_client(hass)
+
+    async def frage(**d):
+        await ws.send_json_auto_id(d)
+        return await ws.receive_json()
+
+    r = (await frage(type="leskalight/live", all=True))["result"]
+    assert r["music"] is None and r["rig"]["fixtures"] and r["show"]["cues"] and "out" in r["live"]
+    assert (await frage(type="leskalight/send", data={"bump": "flash", "hold": 400}))["success"]
+    assert {"bump": "flash", "hold": 400} in geraet.befehle
+    assert not (await frage(type="leskalight/music", action="next"))["success"]
+
+    laut, wege = [], []
+    media = SimpleNamespace(title="A", artist="B", image_url="http://x/y.jpg", duration=200, source_id="q")
+
+    def ton(i, v):
+        return SimpleNamespace(player_id=i, name=i, playback_state="playing", volume_level=v, group_members=["w", "k", "licht"], current_media=media)
+
+    alle = Liste([ton("w", 40), ton("k", 20), SimpleNamespace(player_id="licht", volume_level=None)])
+
+    class Players(Liste):
+        async def volume_set(self, i, v):
+            self.get(i).volume_level = v
+            laut.append((i, v))
+
+    class Schlangen:
+        s = SimpleNamespace(queue_id="q", next_item=SimpleNamespace(name="C - D"), crossfade_enabled=False, corrected_elapsed_time=12.0, current_item=None)
+
+        def get(self, i):
+            return self.s if i == "q" else None
+
+        async def next(self, q):
+            wege.append((q, max(p.volume_level for p in alle[:2])))
+            media.title = "Neu"
+
+        async def crossfade(self, q, an):
+            self.s.crossfade_enabled = an
+
+    mass = SimpleNamespace(players=Players(alle), player_queues=Schlangen())
+    monkeypatch.setattr(type(z), "mass", property(lambda s: mass))
+    monkeypatch.setattr(sp, "AB", 0.3)
+    monkeypatch.setattr(sp, "AUF", 0.3)
+    z.folgt = "w"
+    z.liedtext = {"key": 7, "lines": [(1000, "Zeile")], "plain": None}
+    m = (await frage(type="leskalight/live"))["result"]["music"]
+    assert m["title"] == "A" and m["next"] == "C - D" and m["volume"] == 30 and m["elapsed"] == 12 and m["karaoke"] == "sync"
+    assert (await frage(type="leskalight/lyrics"))["result"]["lines"] == [[1000, "Zeile"]]
+    assert (await frage(type="leskalight/music", action="fade_next"))["success"]
+    assert wege == [("q", 0)] and laut[-2:] == [("w", 40), ("k", 20)] and not z.musik.blendet
+    assert (await frage(type="leskalight/music", action="volume", value=60))["success"] and laut[-2:] == [("w", 80), ("k", 40)]
+    assert (await frage(type="leskalight/music", action="crossfade", value=True))["success"] and Schlangen.s.crossfade_enabled

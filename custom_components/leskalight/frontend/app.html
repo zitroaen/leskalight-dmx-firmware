@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Lichtpult"><meta name="theme-color" content="#0c0d13">
+<link rel="apple-touch-icon" href="@STAND@/icon-180.png"><link rel="icon" href="@STAND@/icon-180.png"><link rel="manifest" href="@STAND@/app.webmanifest"><title>Lichtpult</title>
+<style>html,body{margin:0;height:100%;background:#0c0d13;color:#f0f1f7;font:17px/1.5 system-ui,-apple-system,sans-serif;overflow:hidden;overscroll-behavior:none}leskalight-pult{position:fixed;inset:0}
+#meldung{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:1rem;text-align:center;padding:2rem}#meldung[hidden]{display:none}#meldung button{font:inherit;font-weight:600;border:0;border-radius:.8rem;padding:.8rem 1.6rem;background:#ffbf3f;color:#1d1400}</style></head>
+<body><div id="meldung"><div id="text">Verbinde …</div><button id="knopf" hidden>In Home Assistant anmelden</button></div>
+<script type="module">
+// Anmeldung wie jede andere Home-Assistant-App: einmal im Browser bestaetigen, danach merkt sich dieses Geraet einen eigenen Zugang.
+const ICH=location.origin+'/',HIER=location.origin+location.pathname,SPEICHER='leskalight_zugang',$=i=>document.getElementById(i);
+let zugang=null;try{zugang=JSON.parse(localStorage.getItem(SPEICHER))}catch(e){}
+const merke=z=>{zugang=z;try{z?localStorage.setItem(SPEICHER,JSON.stringify(z)):localStorage.removeItem(SPEICHER)}catch(e){}};
+const melde=(t,knopf)=>{$('meldung').hidden=!t;$('text').textContent=t||'';$('knopf').hidden=!knopf};
+class Abgemeldet extends Error{}
+async function hole(daten){const r=await fetch('/auth/token',{method:'POST',body:new URLSearchParams({client_id:ICH,...daten})});if(r.status===400||r.status===403)throw new Abgemeldet('Bitte neu anmelden');if(!r.ok)throw new Error('Home Assistant antwortet nicht');return r.json()}
+async function schluessel(){if(!zugang)throw new Abgemeldet('Einmal anmelden, dann merkt sich dieses Gerät den Zugang.');if(Date.now()>zugang.bis-60000){const t=await hole({grant_type:'refresh_token',refresh_token:zugang.refresh});merke({...zugang,access:t.access_token,bis:Date.now()+t.expires_in*1000})}return zugang.access}
+$('knopf').onclick=()=>{const s=Math.random().toString(36).slice(2);sessionStorage.setItem('zustand',s);location.href='/auth/authorize?'+new URLSearchParams({response_type:'code',client_id:ICH,redirect_uri:HIER,state:s})};
+const q=new URLSearchParams(location.search);
+if(q.get('code')){history.replaceState(null,'',HIER);if(q.get('state')===sessionStorage.getItem('zustand'))try{const t=await hole({grant_type:'authorization_code',code:q.get('code')});merke({refresh:t.refresh_token,access:t.access_token,bis:Date.now()+t.expires_in*1000})}catch(e){}}
+let ws=null,nr=0,verbindet=null;const wartet=new Map();
+function verbinde(){return verbindet??=(async()=>{const s=await schluessel();await new Promise((gut,schlecht)=>{const w=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/websocket'),aus=setTimeout(()=>w.close(),8000);
+  w.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='auth_required')w.send(JSON.stringify({type:'auth',access_token:s}));else if(m.type==='auth_ok'){clearTimeout(aus);ws=w;gut()}else if(m.type==='auth_invalid'){merke(null);schlecht(new Abgemeldet('Der Zugang wurde entfernt. Bitte neu anmelden.'))}
+    else if(m.type==='result'){const x=wartet.get(m.id);if(x){wartet.delete(m.id);m.success?x[0](m.result):x[1](new Error(m.error.message))}}};
+  w.onclose=()=>{clearTimeout(aus);if(ws===w)ws=null;for(const x of wartet.values())x[1](new Error('Verbindung getrennt, ich verbinde neu'));wartet.clear();schlecht(new Error('Home Assistant antwortet nicht'))}})})().finally(()=>verbindet=null)}
+async function ruf(n){try{if(!ws)await verbinde();melde('')}catch(e){melde(e.message,e instanceof Abgemeldet);throw e}
+  return new Promise((gut,schlecht)=>{const id=++nr,uhr=setTimeout(()=>{wartet.delete(id);schlecht(new Error('Keine Antwort'))},10000);wartet.set(id,[x=>{clearTimeout(uhr);gut(x)},x=>{clearTimeout(uhr);schlecht(x)}]);ws.send(JSON.stringify({id,...n}))})}
+document.addEventListener('gesturestart',e=>e.preventDefault());
+await import('@STAND@/pult.js');const p=document.createElement('leskalight-pult');p.ruf=ruf;document.body.prepend(p);
+</script></body></html>

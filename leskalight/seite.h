@@ -170,7 +170,7 @@ function male(){
   $('#puls').style.opacity=an?.25+.75*Math.exp(-4*ph):.25;
   const c=$('#buehne');if(!c)return;
   const dpr=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*dpr),H=Math.round(c.clientHeight*dpr);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
-  const g=c.getContext('2d'),sy=Math.sin(kam.dreh),cy=Math.cos(kam.dreh),sp=Math.sin(kam.hoch),cp=Math.cos(kam.hoch),brenn=H*1.75;
+  const g=c.getContext('2d'),sy=Math.sin(kam.dreh),cy=Math.cos(kam.dreh),sp=Math.sin(kam.hoch),cp=Math.cos(kam.hoch),brenn=Math.min(H*1.75,W*1.25);
   const P=([x,y,z])=>{y-=1.25;const a=x*cy-z*sy,t=x*sy+z*cy,u=y*cp-t*sp,w=9-(y*sp+t*cp);return[W/2+a/w*brenn,H*.52-u/w*brenn,brenn/w]};
   g.globalCompositeOperation='source-over';g.fillStyle='#050609';g.fillRect(0,0,W,H);
   const linie=(p,q)=>{const a=P(p),b=P(q);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])};

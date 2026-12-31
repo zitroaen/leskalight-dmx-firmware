@@ -27,6 +27,12 @@ Spielt ein Player, verbindet sich LeskaLight von selbst mit ihm („Musik von: A
 
 Voraussetzung: Home Assistant ab 2026.10, Music Assistant ab 2.10.7. Aktionen: `leskalight.play_scene`, `create_show` (KI entwirft eine Show, zum Beispiel mit Ollama), `save_show`, `delete_show`.
 
+## Lichtpult fürs iPad
+
+In der Seitenleiste von Home Assistant gibt es **Lichtpult**: 3D-Ansicht, Blackout, Blitz, Strobe, Looks, Farben, Tempo, Licht- und Musikregler, Titel überspringen oder ausblenden, Karaoke mit Songtext.
+
+Als Vollbild-App: `http://<Home Assistant>:8123/leskalight-app` in Safari öffnen, einmal anmelden, dann Teilen → „Zum Home-Bildschirm“.
+
 ## Update installieren
 
 Die Firmware steckt im Paket der Home-Assistant-Integration. Nach dem Update der Integration zeigt Home Assistant „Firmware“ als Update an, und die LED blinkt immer zweimal kurz. Dann entweder in Home Assistant auf **Installieren** tippen oder **Pin 14 kurz mit GND verbinden**. Home Assistant überträgt die Firmware im Heimnetz, das Gerät braucht dafür kein Internet. Während der Übertragung bleibt das Licht stehen.

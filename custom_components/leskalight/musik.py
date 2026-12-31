@@ -432,6 +432,16 @@ _ZEILE = re.compile(r"((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.*)")
 _ZEIT = re.compile(r"\[(\d+):(\d+)(?:[.:](\d+))?\]")
 
 
+def textzeilen(lrc: str) -> list[tuple[int, str]]:
+    """Songtext fürs Mitsingen: (Millisekunden im Titel, Zeile). Leere Zeilen sind Pausen."""
+    zeilen = []
+    for roh in lrc.splitlines():
+        if m := _ZEILE.match(roh.strip()):
+            text = " ".join(re.sub(r"<[^>]*>", " ", m[2]).split())
+            zeilen += [(int(z[1]) * 60_000 + int(z[2]) * 1000 + int(float(f"0.{z[3] or 0}") * 1000), text) for z in _ZEIT.finditer(m[1])]
+    return sorted(zeilen)
+
+
 def einwuerfe(lrc: str, woerter: list[list], abstand: int = 30_000) -> list[tuple[int, str, int]]:
     """Stellen im Text, an denen eine Szene passt: (Millisekunden im Titel, Cue, Schläge).
 

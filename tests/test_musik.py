@@ -1,7 +1,7 @@
 import math
 
 from custom_components.leskalight.ki import lies_antwort, verbinde_mit_basis
-from custom_components.leskalight.musik import AUFBAU, DROP, GROOVE, RUHIG, STILLE, Fahrplan, Taktsuche, einwuerfe, lichtfarben
+from custom_components.leskalight.musik import AUFBAU, DROP, GROOVE, RUHIG, STILLE, Fahrplan, Taktsuche, einwuerfe, lichtfarben, textzeilen
 
 
 def _wert(amp):
@@ -98,3 +98,7 @@ def test_takt_aus_dem_spektrum():
     for i in range(500):
         k.nimm(i * 25_000 + 1, [0.1] * 16)
     assert k.ausschnitt(12_000_000, 18) == []
+
+
+def test_karaoke_zeilen():
+    assert textzeilen("[ar:x]\n[00:12.50]Hallo <00:13.00>Welt\n[00:20.1][00:05]La la\n[00:15.00]\nohne Zeit") == [(5000, "La la"), (12500, "Hallo Welt"), (15000, ""), (20100, "La la")]

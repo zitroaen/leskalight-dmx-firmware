@@ -22,9 +22,10 @@ from yarl import URL
 
 from .const import BASS_BINS, CONF_IDENTITY, DOMAIN, SENDSPIN_PORT, UDP_PORT
 from .geraet import Geraet, GeraetFehler
-from .musik import STILLE, Bild, Fahrplan, einwuerfe, lichtfarben
+from .musik import STILLE, Bild, Fahrplan, einwuerfe, lichtfarben, textzeilen
 from .sendezeit import Sendezeit, jetzt_us, verbinde
 from .sendspin import Verbindung
+from .spieler import Spieler
 
 _LOGGER = logging.getLogger(__name__)
 AUTO, AUS = "auto", "aus"
@@ -74,9 +75,13 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         self._gemeldet: Any = None
         self._stellen: list[tuple[int, str, int]] = []
         self._erledigt: set[int] = set()
+        self.liedtext: dict[str, Any] = {"key": 0, "lines": [], "plain": None}
         self._vor_titelstil: dict[str, Any] | None = None
         self._zaehler = self._aussetzer = 0
         self._pause_seit = 0
+        self.musik = Spieler(self)
+        self._live: tuple[float, dict[str, Any]] = (0.0, {})
+        self._live_schloss = asyncio.Lock()
         self.firmware: dict[str, Any] | None = None  # im Paket mitgelieferte Firmware: version, build
         self.installiert = False  # Übertragung läuft
 
@@ -253,6 +258,17 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
             self.async_update_listeners()
             await self.async_request_refresh()
 
+    async def live_jetzt(self) -> dict[str, Any]:
+        """Frischer Stand fürs Lichtpult. Mehrere Bildschirme teilen sich eine Abfrage."""
+        async with self._live_schloss:
+            jetzt = self.hass.loop.time()
+            if jetzt - self._live[0] > 0.09:
+                self._live = (jetzt, await self.geraet.lies("live"))
+            # Der Schlag gilt für den Moment der Abfrage
+            alter = self.hass.loop.time() - self._live[0]
+            d = self._live[1]
+            return d | {"beat": d["beat"] + alter * d["bpm"] / 60} if "beat" in d else d
+
     async def befehl(self, **daten: Any) -> None:
         """Anweisung ans Gerät, danach gleich den neuen Stand holen."""
         try:
@@ -352,7 +368,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         except GeraetFehler as err:
             _LOGGER.debug("%s", err)
 
-    def _position(self) -> float | None:
+    def position(self) -> float | None:
         """Stelle im Titel in Millisekunden."""
         if self._strom and self.verbindung and (p := self.verbindung.position()) is not None:
             return p
@@ -365,7 +381,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         return None
 
     def _faellige_stellen(self, jetzt: int) -> list[tuple[int, str, int]]:
-        if not self._stellen or not self.merk["songtexte"] or (p := self._position()) is None:
+        if not self._stellen or not self.merk["songtexte"] or (p := self.position()) is None:
             return []
         gleich = []
         for ms, cue, n in self._stellen:
@@ -464,6 +480,7 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
         if kennung == self._titel_id or not t.get("title"):
             return
         self._titel_id, self.titel, self._stellen, self._erledigt = kennung, t, [], set()
+        self.liedtext = {"key": self.liedtext["key"] + 1, "lines": [], "plain": None}
         self._stelle_titelstil(kennung)
         self.config_entry.async_create_background_task(self.hass, self._hole_text(kennung, t), "leskalight songtext")
         self.async_update_listeners()
@@ -494,11 +511,14 @@ class Zentrale(DataUpdateCoordinator[dict[str, Any]]):
                 stueck = await m.music.get_item_by_uri(t["uri"])
             if stueck is None:
                 return
-            _, lrc = await m.metadata.get_track_lyrics(stueck)
+            glatt, lrc = await m.metadata.get_track_lyrics(stueck)
         except Exception as err:  # noqa: BLE001 - ohne Text geht es auch
             _LOGGER.debug("Kein Songtext: %s", err)
             return
-        if lrc and kennung == self._titel_id:
+        if kennung != self._titel_id:
+            return
+        self.liedtext = {"key": self.liedtext["key"] + 1, "lines": textzeilen(lrc or ""), "plain": glatt}
+        if lrc:
             self._stellen = einwuerfe(lrc, self.show["words"])
             self.async_update_listeners()
 
