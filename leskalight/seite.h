@@ -139,7 +139,7 @@ async function runde(){
 // ---------- Buehne ----------
 // Räumliche Ansicht. Meter: x nach rechts, y nach oben, z nach vorne zum Publikum. Ziehen dreht die Ansicht.
 // Eigener Raum im Rig: room {box:[xmin,xmax,Hoehe,hinten,vorne], view:[x,y,z,Abstand,Drehung,Neigung], lines:[[Punkt,Punkt,...]]}. Lichterketten: path [Punkt,Punkt,...]
-const bild={},NORM={box:[-3.2,3.2,3,-1.6,5],view:[0,1.25,0,9,.18,.2]},raum=()=>({...NORM,...(rig&&rig.room)}),kam={};
+const bild={},NORM={box:[-3.2,3.2,3,-1.6,5],view:[0,1.25,0,9,.18,.2]},raum=()=>({...NORM,...(rig&&rig.room)}),START={dreh:undefined,hoch:undefined,zoom:1,x:0,y:0},kam={...START};
 // Lampen mit eigenen Pixeln stehen als senkrechte LED-Leiste auf einem Brett am Boden
 // Eigene Punkte je Farbe, zum Beispiel beim Hellball 3: Die Farben mischen sich nicht
 const getrennt=t=>t.separate??t.id==='hellball-3';
@@ -167,9 +167,19 @@ function leiste(b,z,n,dt,ph){
   else x.fill(c);
   const f=an>0?z.sparkle*n*.04:0;return x.map(v=>Math.random()<f/n*3?[1,1,1]:v)}
 function css(z){const m=Math.max(z.r,z.g,z.b,z.uv),d=st.blackout?0:z.dim;if(!d||!m)return'#090a0e';const k=.25+.75*d,f=x=>Math.round(255*Math.min(1,x)*k);return`rgb(${f(z.r+.4*z.uv)},${f(z.g)},${f(z.b+.9*z.uv)})`}
-function buehne(){const c=h('canvas',{id:'buehne',role:'img','aria-label':'Räumliche Vorschau: So leuchten die Lampen gerade'});let x0,y0;
-  c.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;c.setPointerCapture(e.pointerId)};
-  c.onpointermove=e=>{if(!c.hasPointerCapture(e.pointerId))return;kam.dreh+=(e.clientX-x0)*.008;kam.hoch=Math.max(-.05,Math.min(1.35,kam.hoch+(e.clientY-y0)*.006));x0=e.clientX;y0=e.clientY};return c}
+// Ein Finger dreht, zwei Finger zoomen und schieben, Doppeltipp setzt zurueck. Mausrad zoomt auch.
+function buehne(){
+  const c=h('canvas',{id:'buehne',role:'img','aria-label':'Räumliche Vorschau: So leuchten die Lampen gerade'}),F=new Map();let tipp=0,weg=0;
+  const lage2=()=>{const[a,b]=[...F.values()],r=c.getBoundingClientRect();return{x:(a.x+b.x)/2-r.left-r.width/2,y:(a.y+b.y)/2-r.top-r.height*.52,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
+  const zoome=(f,x,y)=>{const n=Math.max(.6,Math.min(8,kam.zoom*f));f=n/kam.zoom;kam.zoom=n;kam.x=x-(x-kam.x)*f;kam.y=y-(y-kam.y)*f};
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);F.set(e.pointerId,{x:e.clientX,y:e.clientY});if(F.size===1)weg=0;else weg=99};
+  c.onpointermove=e=>{const p=F.get(e.pointerId);if(!p)return;
+    if(F.size===2){const v=lage2();p.x=e.clientX;p.y=e.clientY;const n=lage2();kam.x+=n.x-v.x;kam.y+=n.y-v.y;zoome(n.d/v.d,n.x,n.y);return}
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;weg+=Math.abs(dx)+Math.abs(dy);if(F.size>1)return;
+    kam.dreh-=dx*.008;kam.hoch=Math.max(-.05,Math.min(1.35,kam.hoch+dy*.006))};
+  c.onpointerup=e=>{if(!F.delete(e.pointerId)||F.size||weg>8)return;const t=Date.now();if(t-tipp<350){Object.assign(kam,START);tipp=0}else tipp=t};
+  c.onpointercancel=e=>F.delete(e.pointerId);
+  c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect();zoome(Math.exp(-e.deltaY*.0015),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height*.52)},{passive:false});return c}
 function male(){
   requestAnimationFrame(male);if(!st||!rig||document.hidden)return;
   const schlag=st.beat+(performance.now()-st.um)/60000*st.bpm,ph=schlag-Math.floor(schlag),an=st.mode==='auto'||st.music;
@@ -177,8 +187,8 @@ function male(){
   const c=$('#buehne');if(!c)return;
   const dpr=Math.min(2,devicePixelRatio||1),W=Math.round(c.clientWidth*dpr),H=Math.round(c.clientHeight*dpr);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
   const R=raum(),[x0,x1,yo,zh,zv]=R.box,[mx,my,mz,weit,dreh,hoch=.2]=R.view;kam.dreh??=dreh;kam.hoch??=hoch;
-  const g=c.getContext('2d'),sy=Math.sin(kam.dreh),cy=Math.cos(kam.dreh),sp=Math.sin(kam.hoch),cp=Math.cos(kam.hoch),brenn=Math.min(H*1.75,W*1.25);
-  const P=([x,y,z])=>{x-=mx;y-=my;z-=mz;const a=x*cy-z*sy,t=x*sy+z*cy,u=y*cp-t*sp,w=Math.max(.5,weit-(y*sp+t*cp));return[W/2+a/w*brenn,H*.52-u/w*brenn,brenn/w]};
+  const g=c.getContext('2d'),sy=Math.sin(kam.dreh),cy=Math.cos(kam.dreh),sp=Math.sin(kam.hoch),cp=Math.cos(kam.hoch),brenn=Math.min(H*1.75,W*1.25)*kam.zoom;
+  const P=([x,y,z])=>{x-=mx;y-=my;z-=mz;const a=x*cy-z*sy,t=x*sy+z*cy,u=y*cp-t*sp,w=Math.max(.5,weit-(y*sp+t*cp));return[W/2+kam.x*dpr+a/w*brenn,H*.52+kam.y*dpr-u/w*brenn,brenn/w]};
   g.globalCompositeOperation='source-over';g.fillStyle='#050609';g.fillRect(0,0,W,H);
   const linie=(p,q)=>{const a=P(p),b=P(q);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])};
   g.strokeStyle='#1c2030';g.lineWidth=dpr;g.beginPath();
