@@ -3,6 +3,7 @@
 <!-- Laeuft im Browser von LG webOS 3 (Chrome 38): nur ES5, kein Grid, keine CSS-Variablen, kein fetch. -->
 <style>
 @font-face{font-family:Schluss;src:url(@STAND@/schrift.woff) format('woff');font-weight:500}
+@font-face{font-family:Uhr;src:url(@STAND@/uhr.woff) format('woff');font-weight:300}
 html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:"LG Smart UI","Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:none}
 #c{position:absolute;left:0;top:0;width:100%;height:100%}
 #wach{position:absolute;right:0;bottom:0;width:2px;height:2px;opacity:.01}
@@ -47,21 +48,19 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 #schluss.an b{-webkit-animation:glanz 6s ease-in-out both;animation:glanz 6s ease-in-out both}
 @-webkit-keyframes glanz{from{background-position:100% 0;letter-spacing:.01em}to{background-position:0 0;letter-spacing:.045em}}
 @keyframes glanz{from{background-position:100% 0;letter-spacing:.01em}to{background-position:0 0;letter-spacing:.045em}}
-/* Uhr: klein in der Ecke, gross als eigene Anzeige, riesig um Mitternacht */
-#ecke,#uhr{font-family:Schluss,Georgia,"Times New Roman",serif;font-weight:500;color:#fbf3e0;-webkit-font-feature-settings:"lnum";font-feature-settings:"lnum"}
-#ecke{position:absolute;right:3vw;top:2.6vh;text-align:center;opacity:0;-webkit-transition:opacity 1s;transition:opacity 1s;text-shadow:0 .2vh 1.6vh #000,0 0 .5vh #000}
-#ecke.an{opacity:1}#ecke b{display:block;font-weight:500;font-size:8.6vh;line-height:1}#ecke i{display:block;font-style:normal;font-size:2.9vh;line-height:1.2;color:#ecd9ae}
-.mituhr #zeilen{top:17vh}
-#uhr{position:absolute;left:0;top:0;right:0;bottom:0;text-align:center;opacity:0;-webkit-transform:scale(.72);transform:scale(.72);-webkit-transition:opacity .7s ease-in,-webkit-transform .1s linear .7s;transition:opacity .7s ease-in,transform .1s linear .7s}
+/* Uhr: klein auf Hoehe von Titel und Interpret, gross als eigene Anzeige, riesig um Mitternacht */
+#ecke{position:absolute;right:5vw;bottom:18.7vh;text-align:right;opacity:0;-webkit-transition:opacity 1s,bottom .9s ease-in-out;transition:opacity 1s,bottom .9s ease-in-out;text-shadow:0 .3vh 1.5vh #000}
+#ecke.an{opacity:1}
+#ecke b{display:block;font-family:Uhr,sans-serif;font-weight:300;font-size:8vh;line-height:.95}#ecke i{display:block;font-style:normal;font-size:3.4vh;line-height:1.4;color:#c6cad8}
+.mituhr #zeilen{bottom:31vh}
+#uhr{position:absolute;left:0;top:0;right:0;bottom:0;text-align:center;font-family:Uhr,sans-serif;font-weight:300;opacity:0;-webkit-transform:scale(.72);transform:scale(.72);-webkit-transition:opacity .7s ease-in,-webkit-transform .1s linear .7s;transition:opacity .7s ease-in,transform .1s linear .7s}
 #uhr.an{opacity:1;-webkit-transform:none;transform:none;-webkit-transition:opacity 1.6s ease-out,-webkit-transform 2.6s cubic-bezier(.16,.84,.3,1);transition:opacity 1.6s ease-out,transform 2.6s cubic-bezier(.16,.84,.3,1)}
 #uhr>div{position:absolute;left:0;right:0;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
-#uz{white-space:nowrap;font-size:19vw;line-height:.86;text-shadow:0 .5vh 5vh rgba(0,0,0,.8),0 0 1vh rgba(0,0,0,.6)}
-.riesig #uz{font-size:26.5vw}
-#uz span{display:inline-block;width:.5em;text-align:center}#uz span.p{width:.2em;color:#dcbf86}#uz .s{display:none}.riesig #uz .s{display:inline-block}
-#uhr u{display:block;width:30vw;height:1px;margin:3vh auto 2.6vh;background:-webkit-linear-gradient(left,rgba(232,205,150,0),#e8cd96,rgba(232,205,150,0));background:linear-gradient(90deg,rgba(232,205,150,0),#e8cd96,rgba(232,205,150,0));-webkit-transition:width 3s ease-out;transition:width 3s ease-out}
-#uhr.riesig u{width:56vw}
-#ud{font-size:6vh;line-height:1.2;color:#f1e2bf;letter-spacing:.03em;text-shadow:0 .3vh 2vh #000,0 0 .6vh #000}.riesig #ud{font-size:8vh}
-#ug{height:7vh;margin-bottom:1vh;font-size:6.4vh;line-height:1;color:#e8cd96;letter-spacing:.06em;opacity:0;text-shadow:0 .3vh 2vh #000;-webkit-transition:opacity 2s;transition:opacity 2s;display:none}.riesig #ug{display:block}#ug.an{opacity:1}
+#uz{white-space:nowrap;font-size:17vw;line-height:1;text-shadow:0 .5vh 5vh rgba(0,0,0,.7)}
+.riesig #uz{font-size:22.5vw}
+#uz span{display:inline-block;width:.575em;text-align:center}#uz span.p{width:.25em;opacity:.6}#uz .s{display:none}.riesig #uz .s{display:inline-block}
+#ud{font-size:5.2vh;line-height:1.3;margin-top:1.5vh;color:#dfe3f0;text-shadow:0 .3vh 2vh #000}.riesig #ud{font-size:7vh}
+#ug{position:absolute;left:0;right:0;bottom:100%;font-size:7vh;line-height:1.2;opacity:0;text-shadow:0 .3vh 2vh #000;-webkit-transition:opacity 2s;transition:opacity 2s;display:none}.riesig #ug{display:block}#ug.an{opacity:1}
 .schlag #uz{-webkit-animation:schlag 3s ease-out;animation:schlag 3s ease-out}
 @-webkit-keyframes schlag{0%{-webkit-transform:scale(1.07);transform:scale(1.07);color:#fff}100%{-webkit-transform:none;transform:none}}
 @keyframes schlag{0%{-webkit-transform:scale(1.07);transform:scale(1.07);color:#fff}100%{-webkit-transform:none;transform:none}}
@@ -96,7 +95,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-f
 <div id="klein"><img id="kb" alt=""><b id="kt"></b><i id="ka"></i></div><div id="lauf"></div>
 <div id="koppeln" class="lage an"><p id="kp">Verbinde …</p><b id="kc"></b><span id="kh"></span></div>
 <div id="ecke"><b id="eu"></b><i id="ed"></i></div><div id="dunkel" class="lage"></div>
-<div id="uhr"><div><div id="ug"></div><div id="uz"><span></span><span></span><span class="p">:</span><span></span><span></span><span class="p s">:</span><span class="s"></span><span class="s"></span></div><u></u><div id="ud"></div></div></div>
+<div id="uhr"><div><div id="ug"></div><div id="uz"><span></span><span></span><span class="p">:</span><span></span><span></span><span class="p s">:</span><span class="s"></span><span class="s"></span></div><div id="ud"></div></div></div>
 <div id="hinweis">OK drücken für Vollbild</div>
 <script>
 (function(){
@@ -227,6 +226,8 @@ function zeigeUhr(art,jetzt){
   if(will!==uhrArt){if(U._an){an(U,false);uhrWeg=jetzt}else if(jetzt-uhrWeg>800){uhrArt=will;if(will==='riesig')U.classList.add('riesig');else U.classList.remove('riesig');void U.offsetWidth}}
   else if(will)an(U,true);
   an($('ecke'),!!(d&&d.set.uhr&&!art))}
+// Das Datum steht auf der Zeile des Interpreten, beim grossen Cover auf dessen Unterkante
+function ort(l){var U=$('unter'),h=window.innerHeight,u=l.art==='visual'||l.art==='aus'?4.6:l.art==='karaoke'?(h-U.offsetTop-U.offsetHeight)/h*100:18.7,E=$('ecke');u=u.toFixed(1)+'vh';if(E._o!==u)E._o=E.style.bottom=u}
 function stelle(m,jetzt){return m?(m.elapsed||0)*1000+(m.state==='playing'?jetzt-um:0):0}
 // Was nach der letzten Zeile kommt: erst wird der Text leise, dann erscheint der Schriftzug, danach das grosse Cover
 var AUF=1100,ZU=1400,probe=null,probeAb=-1e9;
@@ -247,7 +248,7 @@ function schwarz(jetzt){var b=!!(d&&d.blackout);if(d&&aus===null)aus=b?-1e9:0;if
 function zeige(l,jetzt){
   var m=l.m;var singt=l.art==='karaoke',k=(l.art==='cover'||singt?'lage an':'lage')+(l.visual==='kreis'?' rund':'')+(singt?' sing':'');if($('cover')._k!==k)$('cover')._k=$('cover').className=k;var kt=(singt?'lage an':'lage')+(l.ende?' still':'')+(d&&d.set.uhr?' mituhr':'');if($('text')._k!==kt)$('text')._k=$('text').className=kt;
   if(l.ende==='schrift'&&!$('schluss')._an){var gr=d.set.schluss_gross||'';txt($('s1'),d.set.schluss_klein);txt($('s2'),gr);$('s2').className=gr.length>26?'lang':gr.length>15?'mittel':''}
-  an($('schluss'),l.ende==='schrift');an($('dunkel'),schwarz(jetzt));zeigeUhr(l.uhr,jetzt);
+  an($('schluss'),l.ende==='schrift');an($('dunkel'),schwarz(jetzt));zeigeUhr(l.uhr,jetzt);if(!l.uhr)ort(l);
   // Bei reiner Visualisierung erscheint der Titel nur kurz nach jedem Wechsel
   an($('klein'),!!(m&&m.title)&&(l.art==='visual'||l.uhr==='gross')&&jetzt-titelUm<12000);
   if(m){bild($('cb'),m.image);bild($('kb'),m.image);txt($('ct'),m.title);txt($('kt'),m.title);txt($('st'),m.title);txt($('sa'),m.artist);txt($('ca'),m.artist);txt($('ka'),m.artist);txt($('cn'),(d&&d.set.inhalt==='karaoke'&&!l.karaoke?'Für dieses Lied gibt es keinen Songtext. ':'')+(m.next?'Danach: '+m.next:''))}
@@ -265,10 +266,12 @@ function singe(l,p,m){
   for(k=i-1;k>=0;k--)if(L[k][1]){vor=L[k][1];break}
   var n=-1;for(k=i+1;k<L.length;k++)if(L[k][1]){if(n<0){n=k;nach=L[k][1]}else{danach=L[k][1];break}}
   var leer=i<0||!L[i][1],von=i<0?0:L[i][0],w=leer&&n>=0&&L[n][0]-von>4000;s=text.key+'|'+i+'|'+w;
-  if(s!==textStand){textStand=s;txt($('glatt'));var vorher1=$('t1')._t;txt($('t0'),vor);setz($('t1'),leer?'':L[i][1]);setz($('t2'),nach);setz($('t3'),danach);$('warte').style.display=w?'block':'none';
+  if(s!==textStand){textStand=s;txt($('glatt'));var vorher1=$('t1')._t;txt($('t0'),vor);setz($('t1'),leer?'':L[i][1]);setz($('t2'),nach);setz($('t3'),danach);var T=$('t1');T.style.fontSize='';if(T.offsetTop+T.offsetHeight>$('zeilen').clientHeight)T.style.fontSize='6vh';passt($('t2'));passt($('t3'));$('warte').style.display=w?'block':'none';
     // Klasse kurz abnehmen und neu setzen, damit die Bewegung wieder von vorn beginnt
     if($('t1')._t!==vorher1){var Z=$('zeilen');Z.className=schrift;void Z.offsetWidth;Z.className=schrift+' neu'}}
   if(w)$('wb').style.width=Math.max(0,100-(p-von)/(L[n][0]-von)*100)+'%'}
+// Eine Vorschauzeile, die unten nicht mehr ganz hinpasst, bleibt weg
+function passt(e){e.style.visibility=e.offsetTop+e.offsetHeight>$('zeilen').clientHeight+2?'hidden':'visible'}
 function setz(e,t){txt(e,t);e.className=t.length>40?'lang':''}
 var vorher=uhr();
 function male(){

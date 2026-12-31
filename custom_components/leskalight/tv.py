@@ -41,7 +41,7 @@ EINSTELLUNG = vol.Schema(
         vol.Optional("bewegung"): vol.In(("ruhig", "normal", "wild")),
         vol.Optional("farben"): vol.In(("lampen", "cover", "bunt")),
         vol.Optional("schrift"): vol.In(("klein", "normal", "gross")),
-        vol.Optional("uhr"): bool,  # klein in der Ecke
+        vol.Optional("uhr"): bool,  # klein unten rechts
         vol.Optional("mitternacht"): vol.All(vol.Coerce(int), vol.In((0, 1, 2, 5, 10))),  # so viele Minuten vorher wird sie riesig
         # Schriftzug, wenn der Songtext zu Ende ist und die Musik noch läuft
         vol.Optional("schluss"): bool,
