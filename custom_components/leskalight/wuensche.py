@@ -22,6 +22,7 @@ BEFEHL = {
     vol.Required("action"): vol.In(["add", "move", "remove", "play", "replace"]),
     vol.Optional("uri"): vol.All(str, vol.Length(max=300)),
     vol.Optional("item"): vol.All(str, vol.Length(max=100)),
+    vol.Optional("items"): vol.All([str], vol.Length(min=1, max=250)),
     vol.Optional("after"): vol.Any(None, vol.All(str, vol.Length(max=100))),
     vol.Optional("where", default="wishes"): vol.In(["next", "wishes"]),
 }
@@ -77,12 +78,18 @@ class Wuensche:
         return None
 
     # ---------- Suchen und Stöbern ----------
-    async def suche(self, text: str, mehr: bool = False) -> dict[str, Any]:
+    async def suche(self, text: str, mehr: bool = False, eigene: bool = False) -> dict[str, Any]:
         """Titel zuerst, dazu Interpreten, Alben und Playlists.
 
         Spotify gibt höchstens zehn Treffer je Anfrage. Mehr dauert Sekunden, zu langsam für die Suche beim Tippen.
         """
         m = self._mass()
+        if eigene:  # nur die eigene Bibliothek, antwortet sofort
+            r = await m.music.search(text.strip(), ["track", "playlist"], limit=10, library_only=True)
+            return {
+                "tracks": [self._titel(t) for t in r.tracks if getattr(t, "available", True) is not False],
+                "playlists": [self._titel(x) for x in r.playlists if not self._eingebaut(x)],
+            }
         r = await m.music.search(text.strip(), ["track"] if mehr else ["track", "artist", "album", "playlist"], limit=30 if mehr else 10)
         titel, gesehen = [], set()
         for t in r.tracks:
@@ -128,6 +135,9 @@ class Wuensche:
         if hole is None:
             raise HomeAssistantError("Das lässt sich nicht öffnen")
         titel = [self._titel(t) for t in (await hole(x.item_id, x.provider))[:200] if getattr(t, "available", True) is not False]
+        if art == "artist" and not titel:  # manche Dienste geben die Titel eines Interpreten nur über die Suche her
+            r = await m.music.search(x.name, ["track"], limit=20)
+            titel = [self._titel(t) for t in r.tracks if any(_name(a.name) == _name(x.name) for a in getattr(t, "artists", None) or [])]
         return {"item": self._titel(x), "tracks": titel}
 
     # ---------- Warteschlange ----------
@@ -175,7 +185,7 @@ class Wuensche:
             "more": max(0, s.items - ab - len(alle)),
         }
 
-    async def tu(self, action: str, uri: str | None = None, id: str | None = None, after: str | None = None, where: str = "wishes") -> dict[str, Any]:  # noqa: A002
+    async def tu(self, action: str, uri: str | None = None, id: str | None = None, after: str | None = None, where: str = "wishes", items: list[str] | None = None) -> dict[str, Any]:  # noqa: A002
         """Einen Befehl ausführen, immer einer nach dem anderen."""
         async with self._schloss:
             m, s = self._mass(), self._schlange()
@@ -187,6 +197,11 @@ class Wuensche:
                     neu = await self._stelle_an(m, s, uri, where)
                 else:
                     await m.player_queues.play_media(s.queue_id, uri, action)
+            elif action == "remove" and items:  # eine ganze Playlist wieder herausnehmen
+                fest = self._ist_da(s)
+                _, ab, alle = await self._lade(s)
+                for kennung in [q.queue_item_id for n, q in enumerate(alle) if ab + n > fest and q.queue_item_id in set(items)]:
+                    await m.player_queues.delete_item(s.queue_id, kennung)
             elif not id:
                 raise HomeAssistantError("Es fehlt, welcher Titel gemeint ist")
             elif action == "remove":
@@ -218,17 +233,23 @@ class Wuensche:
             await asyncio.sleep(0.2)
         else:
             return []
-        neu = neu[: max(1, len(neu))]
         if wo == "wishes" and not leer:
             kommt = [q for n, q in enumerate(alle) if ab + n > jetzt]
             erste = next(i for i, q in enumerate(kommt) if q.queue_item_id in neu)
             letzter = self._letzter_wunsch([q for q in kommt if q.queue_item_id not in neu])
-            # „next“ hat die neuen Titel nach vorne gesetzt. Von dort hinter den letzten Wunsch schieben.
-            if letzter >= erste:
+            # „next“ hat die neuen Titel nach vorne gesetzt, sie gehören aber hinter den letzten Wunsch.
+            # Verschoben wird die kürzere Seite: die neuen Titel nach hinten oder die alten davor nach vorne.
+            davor = [q.queue_item_id for q in kommt[erste + len(neu) :]][: letzter - erste + 1] if letzter >= erste else []
+            if len(davor) < len(neu):
+                for kennung in davor:
+                    await m.player_queues.move_item(s.queue_id, kennung, -len(neu))
+            elif davor:
                 for kennung in neu:
-                    await m.player_queues.move_item(s.queue_id, kennung, letzter - erste + len(neu))
-        self._ids = [*self._ids, *neu][-300:]
-        await self._z.merke(wuensche=self._ids)
+                    await m.player_queues.move_item(s.queue_id, kennung, len(davor) + len(neu) - 1)
+        # Ganze Alben und Playlists sind kein Wunsch: Einzelne Lieder kommen auch später noch davor dran
+        if len(neu) == 1:
+            self._ids = [*self._ids, *neu][-300:]
+            await self._z.merke(wuensche=self._ids)
         return neu
 
     async def _verschiebe(self, m: Any, s: Any, kennung: str, nach: str | None) -> None:

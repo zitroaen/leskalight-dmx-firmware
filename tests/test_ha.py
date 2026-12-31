@@ -593,7 +593,7 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
             self.t = [x for x in self.t if x.queue_item_id != kennung]
 
     class Musik:
-        async def search(self, text, arten, limit):
+        async def search(self, text, arten, limit, library_only=False):
             return SimpleNamespace(
                 tracks=[titel("Atemlos", "Anna", version="Karaoke Version"), titel("Atemlos", "Helene"), titel("Atemlos", "Helene", uri="s://track/2"), titel("Weg", available=False)],
                 artists=[], albums=[], playlists=[],
@@ -624,9 +624,16 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
     assert kommt() == ["P81", "N", "A", "B", "C", "D", "P82", "P83"]
     await frage("queue_do", action="add", uri="s://album/X+Y+Z")
     assert kommt(10) == ["P81", "N", "A", "B", "C", "D", "X", "Y", "Z", "P82"]
+    # Eine ganze Playlist gilt nicht als Wunsch: Einzelne Lieder kommen davor, Zurücknehmen geht am Stück
+    r = await frage("queue_do", action="add", uri="s://playlist/" + "+".join(f"L{i}" for i in range(20)))
+    assert kommt(8) == ["P81", "N", "A", "B", "C", "D", "L0", "L1"] and len(r["ids"]) == 20
+    r2 = await frage("queue_do", action="add", uri="s://track/S")
+    assert kommt(8) == ["P81", "N", "A", "B", "C", "D", "S", "L0"]
+    await frage("queue_do", action="remove", items=r["ids"])
+    await frage("queue_do", action="remove", item=r2["ids"][0])
     l = await frage("queue")
     assert [x["title"] for x in l["next"][:3]] == ["P81", "N", "A"] and l["current"]["title"] == "P80" and l["played"][-1]["title"] == "P79"
-    assert l["next"][0]["locked"] and not l["next"][1]["locked"] and l["next"][1]["wish"] and not l["next"][9]["wish"]
+    assert not l["next"][6]["wish"] and l["next"][0]["locked"] and not l["next"][1]["locked"] and l["next"][1]["wish"] and not l["next"][9]["wish"]
     assert len(l["next"]) + len(l["played"]) + 1 + l["more"] <= len(schl.t)
     ids = {x["title"]: x["id"] for x in l["next"]}
     await frage("queue_do", action="move", item=ids["D"], after=ids["N"])
@@ -638,7 +645,7 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
     # Ein weit nach hinten gezogener Wunsch zieht die nächsten nicht mit
     await frage("queue_do", action="move", item=ids["N"], after=ids["P95"])
     await frage("queue_do", action="add", uri="s://track/E")
-    assert kommt(9) == ["P81", "D", "A", "B", "C", "X", "Y", "Z", "E"]
+    assert kommt(9) == ["P81", "D", "A", "B", "C", "E", "X", "Y", "Z"]
     assert "schon dran" in await frage("queue_do", action="move", item=ids["P81"], after=ids["A"])
     assert "nicht mehr" in await frage("queue_do", action="remove", item="weg")
     assert schl.art.count("replace") == 0 and schl.art.count("play") == 0

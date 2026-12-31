@@ -15,6 +15,8 @@ export const STIL=`
 .ti img,.ti .leer{width:3.4rem;height:3.4rem;border-radius:.5rem;object-fit:cover;background:var(--el);flex:none}.ti .wer{flex:1;min-width:0}.ti b,.ti .kl{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ti b{font-size:1.08rem;font-weight:600}.ti b i{font-style:normal;font-weight:400;color:var(--leise)}.ti .kl{font-size:.92rem;color:var(--leise)}
 .plus{display:grid;place-items:center;flex:none;width:3.2rem;height:3.2rem;min-height:0;padding:0;border-radius:50%;background:var(--akz);color:#1d1400}.plus svg{width:1.7rem;margin:0}.plus.da{background:#2c5a3a;color:#d9ffe4}.mehr{width:2.8rem;min-height:3.2rem;padding:0;background:none;color:var(--leise)}
 .marke{flex:none;font-size:.85rem;color:#a8e6bb;white-space:nowrap}.marke.alt{color:var(--leise)}
+.filter{display:flex;gap:.4rem;overflow-x:auto;margin-bottom:.6rem}.filter button{flex:none;min-height:2.7rem;border-radius:2rem;padding:.2rem 1.1rem}
+.alle{display:flex;align-items:center;justify-content:center;gap:.6rem;width:calc(100% - .6rem);margin:.6rem .3rem .3rem;background:var(--akz);color:#1d1400;font-weight:600;min-height:3.6rem}.alle svg{margin:0}
 .mehrl{display:block;margin:.6rem auto;padding:.4rem 1.6rem}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr));gap:.7rem}.kachel{background:var(--el);border-radius:.9rem;padding:.6rem;text-align:left;min-height:0;min-width:0}.kachel img,.kachel .leer{width:100%;aspect-ratio:1;border-radius:.6rem;object-fit:cover;background:var(--rand);display:block;margin-bottom:.45rem}.kachel.person img,.kachel.person .leer{border-radius:50%}.kachel b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.95rem;line-height:1.25;font-weight:600}
 .reihe .kacheln.quer,.finde .quer{display:flex;overflow-x:auto;gap:.7rem;padding-bottom:.3rem}.quer .kachel{flex:0 0 8.4rem}
@@ -47,7 +49,7 @@ export function macheMusik({h,svg,zeit,ruf,zurueck,spiele,ZEICHEN}){
   const pech=e=>melde(e.message||'Das hat nicht geklappt',null,null,true);
   // ---------- Warteschlange ----------
   const liste=h('div',{class:'rolle'}),jetzt=h('div',{class:'jetzt',hidden:true}),balken=h('i');
-  const nimm=n=>{q=n;qUm=Date.now();malReihe();malMarken()};
+  const nimm=n=>{q=n;qUm=Date.now();lerne(n.next);lerne(n.played);malReihe();malMarken()};
   async function holeReihe(){try{const n=await ruf({type:'leskalight/queue'});if(!zieht)nimm(n)}catch(e){if(!q){liste.replaceChildren(h('div',{class:'hinweis'},e.message));jetzt.hidden=true}}}
   const mach=async b=>{const r=await ruf({type:'leskalight/queue_do',...b});nimm(r.queue);return r};
   const vergangen=()=>q.elapsed+(q.playing?(Date.now()-qUm)/1000:0);
@@ -87,6 +89,9 @@ export function macheMusik({h,svg,zeit,ruf,zurueck,spiele,ZEICHEN}){
     try{const r=await ruf({type:'leskalight/queue_do',action:'add',uri:t.uri,where:ziel});neueIds=new Set(r.ids);laeuftGerade.delete(t.uri);nimm(r.queue);const i=q.next.findIndex(x=>x.id===r.ids[0]);
       melde(i<0?`„${t.title}“ ist dabei`:`„${t.title}“ kommt auf Platz ${i+1}, ${alsZeit(wann(i))}`,r.ids.length?'Rückgängig':null,async()=>{try{for(const id of r.ids)await mach({action:'remove',item:id})}catch(e){pech(e)}})}
     catch(e){laeuftGerade.delete(t.uri);malMarken();pech(e)}}
+  async function alle(x,n,ziel=wo){
+    try{const r=await ruf({type:'leskalight/queue_do',action:'add',uri:x.uri,where:ziel});neueIds=new Set(r.ids);nimm(r.queue);
+      melde(ziel==='next'?`„${x.title}“ kommt als Nächstes`:`„${x.title}“ kommt nach den Wünschen. Einzelne Wünsche gehen weiter vor.`,r.ids.length?'Rückgängig':null,()=>mach({action:'remove',items:r.ids}).catch(pech))}catch(e){pech(e)}}
   // ---------- Suche ----------
   const treffer=h('div',{class:'rolle'}),feld=h('input',{type:'search',placeholder:'Lied oder Interpret suchen','aria-label':'Lied oder Interpret suchen',autocomplete:'off',autocorrect:'off',autocapitalize:'off',spellcheck:'false',enterkeyhint:'search'}),leeren=h('button',{'aria-label':'Suche leeren',hidden:true,onclick:()=>{feld.value='';start();feld.focus()}},svg(Z.x));
   const lied=t=>{const marke=h('span',{class:'marke'}),plus=h('span',{class:'plus','aria-hidden':'true'}),z=h('div',{class:'ti'},h('button',{class:'wahlb','aria-label':t.title+' von '+t.artist+' wünschen',onclick:()=>{feld.blur();wuensche(t)}},bild(t.image),h('span',{class:'wer'},h('b',{},t.title,t.version?h('i',{},' '+t.version):''),h('span',{class:'kl'},[t.artist,t.album,zeit(t.duration)].filter(Boolean).join(' · '))),marke,plus),h('button',{class:'mehr','aria-label':'Mehr zu '+t.title,onclick:()=>menue(t)},svg(Z.mehr)));
@@ -100,28 +105,40 @@ export function macheMusik({h,svg,zeit,ruf,zurueck,spiele,ZEICHEN}){
     try{const d=await ruf({type:'leskalight/browse'});if(nr===frageNr&&d.playlists.length)zeigeTreffer(ideen(),h('h2',{},'Unsere Playlists'),h('div',{class:'kacheln'},d.playlists.map(p=>kachel(p))))}catch(e){}}
   const oben=(t,x)=>h('div',{class:'ti'},h('button',{class:'mehr','aria-label':'Zurück',onclick:()=>{const v=verlauf.pop();v?v():start()}},svg(Z.zurueck)),h('div',{class:'wer'},h('b',{},t),x&&h('span',{class:'kl'},x.artist||'')),x&&x.type!=='artist'&&h('button',{class:'mehr','aria-label':'Mehr zu '+t,onclick:()=>menue(x)},svg(Z.mehr)));
   async function sucheListen(t){const nr=++frageNr;verlauf=[];warte();try{const d=await ruf({type:'leskalight/search',text:t+' playlist'});if(nr===frageNr)zeigeTreffer(oben(t),d.playlists.length?h('div',{class:'kacheln'},d.playlists.map(p=>kachel({...p,zu:()=>sucheListen(t)}))):h('div',{class:'hinweis'},'Dazu habe ich nichts gefunden.'))}catch(e){if(nr===frageNr){start();pech(e)}}}
-  // Schon beim Tippen: Es laeuft immer nur eine Anfrage, danach gleich die naechste mit dem neuesten Text. Bekanntes kommt sofort.
-  const kennt=new Map();let sucht=false,sucheNr=0;
-  async function suche(){const t=feld.value.trim();leeren.hidden=!feld.value;if(t.length<2)return t?null:start();
-    sucheNr=++frageNr;if(kennt.has(t)){zeigeSuche(t,kennt.get(t));return}if(!treffer.querySelector('.ti,.treffer'))warte();if(sucht)return;
+  // Beim Tippen kommt sofort, was schon bekannt ist: eigene Bibliothek, Warteschlange, fruehere Treffer. Spotify wird erst in einer
+  // kurzen Tipppause gefragt, denn dort ist die Zahl der Anfragen begrenzt.
+  const kennt=new Map(),lieder=new Map();let sucht=false,sucheNr=0;
+  const lerne=l=>{for(const t of l||[])if(t.uri&&(!t.type||t.type==='track')&&!lieder.has(t.uri))lieder.set(t.uri,{...t,wort:' '+(t.title+' '+t.artist).toLowerCase()})};
+  const bekannt=t=>{const w=t.toLowerCase().split(/\s+/).filter(Boolean),da=new Set(),r=[];for(const x of lieder.values()){if(!w.every(v=>x.wort.includes(' '+v)||v.length>3&&x.wort.includes(v)))continue;const k=kern(x.title)+kern(x.artist);if(da.has(k))continue;da.add(k);r.push([x.wort.startsWith(' '+w[0])?0:1,x]);if(r.length>40)break}return r.sort((a,b)=>a[0]-b[0]).slice(0,7).map(x=>x[1])};
+  function sofort(){const t=feld.value.trim();leeren.hidden=!feld.value;if(t.length<2){if(!t)start();return}sucheNr=++frageNr;
+    if(kennt.has(t))return zeigeSuche(t,kennt.get(t));
+    let listen=[];const mal=()=>{const l=bekannt(t),lz=filter===''||filter==='tracks',pz=filter===''||filter==='playlists';zeigeTreffer(filterleiste(),lz&&l.length>0&&[h('h2',{class:'treffer'},'Lieder, antippen zum Wünschen'),l.map(lied)],pz&&listen.length>0&&[h('h2',{},'Unsere Playlists'),h('div',{class:'quer'},listen.map(x=>kachel({...x,zu:wieder})))],h('div',{class:'hinweis sucht'},'Suche nach „'+t+'“ …'))};mal();
+    const nr=sucheNr;ruf({type:'leskalight/search',text:t,own:true}).then(d=>{lerne(d.tracks);listen=d.playlists||[];if(nr===frageNr&&!kennt.has(t))mal()},()=>0)}
+  async function suche(){const t=feld.value.trim();if(t.length<3||sucht||frageNr!==sucheNr)return;
     sucht=true;feld.parentNode.classList.add('sucht');let zuletzt='';
-    try{for(;;){const x=feld.value.trim();if(x.length<2||x===zuletzt)break;zuletzt=x;let d=kennt.get(x),fehler=null;
-      if(!d)try{d=await ruf({type:'leskalight/search',text:x});kennt.set(x,d);if(kennt.size>80)kennt.delete(kennt.keys().next().value)}catch(e){fehler=e}
-      if(frageNr!==sucheNr)break;if(d)zeigeSuche(x,d);else if(x===feld.value.trim())zeigeTreffer(h('div',{class:'hinweis'},fehler.message))}}
+    try{for(;;){const x=feld.value.trim();if(x.length<3||x===zuletzt||frageNr!==sucheNr)break;zuletzt=x;let d=kennt.get(x),fehler=null;
+      if(!d)try{d=await ruf({type:'leskalight/search',text:x});lerne(d.tracks);kennt.set(x,d);if(kennt.size>80)kennt.delete(kennt.keys().next().value)}catch(e){fehler=e}
+      if(frageNr===sucheNr&&x===feld.value.trim()){if(d)zeigeSuche(x,d);else zeigeTreffer(h('div',{class:'hinweis'},fehler.message));break}
+      await new Promise(r=>setTimeout(r,250))}}
     finally{sucht=false;feld.parentNode.classList.remove('sucht')}}
+  const wieder=()=>{sofort();suche()};
   function zeigeSuche(t,d){verlauf=[];
     if(!d.tracks.length&&!d.artists.length&&!d.playlists.length&&!d.albums.length){if(t===feld.value.trim())zeigeTreffer(h('div',{class:'hinweis'},'Zu „'+t+'“ habe ich nichts gefunden. Versuch es mit weniger Wörtern oder nur mit dem Interpreten.'));return}
-    const nochmal=x=>({...x,zu:suche});
-    zeigeTreffer(h('h2',{class:'treffer'},'Lieder, antippen zum Wünschen'),d.tracks.slice(0,6).map(lied),d.artists.length>0&&[h('h2',{},'Interpreten'),h('div',{class:'quer'},d.artists.map(x=>kachel(nochmal(x),true)))],d.tracks.length>6&&[h('h2',{},'Weitere Lieder'),d.tracks.slice(6).map(lied),!d.voll&&h('button',{class:'mehrl',onclick:async e=>{const b=e.currentTarget,nr=frageNr;b.disabled=true;b.textContent='Einen Moment …';try{const m=await ruf({type:'leskalight/search',text:t,more:true}),da=new Set(d.tracks.map(x=>x.uri));const n={...d,voll:true,tracks:[...d.tracks,...m.tracks.filter(x=>!da.has(x.uri))]};kennt.set(t,n);if(nr===frageNr){const y=treffer.scrollTop;zeigeSuche(t,n);treffer.scrollTop=y}}catch(x){b.disabled=false;b.textContent='Mehr Lieder zeigen';pech(x)}}},'Mehr Lieder zeigen')],d.albums.length>0&&[h('h2',{},'Alben'),h('div',{class:'quer'},d.albums.map(x=>kachel(nochmal(x))))],d.playlists.length>0&&[h('h2',{},'Playlists'),h('div',{class:'quer'},d.playlists.map(x=>kachel(nochmal(x))))])}
-  async function oeffne(x){const nr=++frageNr;if(x.zu)verlauf.push(x.zu);warte();try{const d=await ruf({type:'leskalight/browse',uri:x.uri});if(nr!==frageNr)return;zeigeTreffer(oben(d.item.title,d.item),d.tracks.length?d.tracks.map(lied):h('div',{class:'hinweis'},'Hier sind keine Lieder drin.'))}catch(e){if(nr===frageNr){const v=verlauf.pop();v?v():start();pech(e)}}}
-  feld.addEventListener('input',()=>{clearTimeout(uhr);uhr=setTimeout(suche,120)});feld.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){clearTimeout(uhr);feld.blur();suche()}});treffer.addEventListener('pointerdown',()=>feld.blur());
+    const nochmal=x=>({...x,zu:wieder}),reihe=(n,l,person)=>l.length>0&&[h('h2',{},n),h('div',{class:'quer'},l.map(x=>kachel(nochmal(x),person)))],gitter=(l,person)=>l.length?h('div',{class:'kacheln'},l.map(x=>kachel(nochmal(x),person))):h('div',{class:'hinweis'},'Dazu habe ich hier nichts gefunden.'),
+      mehr=!d.voll&&h('button',{class:'mehrl',onclick:async e=>{const b=e.currentTarget,nr=frageNr;b.disabled=true;b.textContent='Einen Moment …';try{const m=await ruf({type:'leskalight/search',text:t,more:true}),da=new Set(d.tracks.map(x=>x.uri));const n={...d,voll:true,tracks:[...d.tracks,...m.tracks.filter(x=>!da.has(x.uri))]};kennt.set(t,n);if(nr===frageNr){const y=treffer.scrollTop;zeigeSuche(t,n);treffer.scrollTop=y}}catch(x){b.disabled=false;b.textContent='Mehr Lieder zeigen';pech(x)}}},'Mehr Lieder zeigen');
+    zeigeTreffer(filterleiste(),
+      filter==='playlists'?gitter(d.playlists):filter==='albums'?gitter(d.albums):filter==='artists'?gitter(d.artists,true):filter==='tracks'?[d.tracks.map(lied),mehr]:
+      [h('h2',{class:'treffer'},'Lieder, antippen zum Wünschen'),d.tracks.slice(0,6).map(lied),reihe('Playlists',d.playlists),reihe('Interpreten',d.artists,true),d.tracks.length>6&&[h('h2',{},'Weitere Lieder'),d.tracks.slice(6).map(lied),mehr],reihe('Alben',d.albums)])}
+  let filter='';const filterleiste=()=>h('div',{class:'filter',role:'group','aria-label':'Treffer filtern'},[['','Alles'],['tracks','Lieder'],['playlists','Playlists'],['artists','Interpreten'],['albums','Alben']].map(([w,t])=>h('button',{class:'wahl','aria-pressed':String(filter===w),onclick:()=>{filter=w;wieder()}},t)));
+  async function oeffne(x){const nr=++frageNr;if(x.zu)verlauf.push(x.zu);warte();try{const d=await ruf({type:'leskalight/browse',uri:x.uri});if(nr!==frageNr)return;lerne(d.tracks);const n=d.tracks.length,min=Math.round(d.tracks.reduce((s,t)=>s+(t.duration||0),0)/60);zeigeTreffer(oben(d.item.title,{...d.item,artist:[d.item.artist,n+(n===1?' Lied':' Lieder'),min>=60?Math.floor(min/60)+' Std. '+min%60+' Min.':min+' Min.'].filter(Boolean).join(' · ')}),n>1&&d.item.type!=='artist'&&h('button',{class:'alle',onclick:e=>{e.currentTarget.disabled=true;alle(d.item,n)}},svg(Z.plus),'Alle '+n+' Lieder hinzufügen'),n>1&&h('h2',{},'Oder einzelne Lieder antippen'),d.tracks.length?d.tracks.map(lied):h('div',{class:'hinweis'},'Hier sind keine Lieder drin.'))}catch(e){if(nr===frageNr){const v=verlauf.pop();v?v():start();pech(e)}}}
+  feld.addEventListener('input',()=>{clearTimeout(uhr);sofort();uhr=setTimeout(suche,320)});feld.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){clearTimeout(uhr);feld.blur();sofort();suche()}});treffer.addEventListener('pointerdown',()=>feld.blur());
   // ---------- Untermenue ----------
   function menue(x){
     const einzeln=x.type==='track',d=h('dialog',{class:'blatt','aria-label':x.title}),zu=()=>d.close(),teil=(t,klein,tu,k)=>h('button',{...(k?{class:k}:{}),onclick:tu},t,klein&&h('small',{},klein));
     const heikel=(t,klein,frage,tu)=>{const b=teil(t,klein,()=>{if(b.dataset.sicher){zu();tu()}else{b.dataset.sicher=1;b.replaceChildren(frage,h('small',{},'Noch einmal tippen zum Bestätigen'));b.classList.add('heikel')}});return b};
     d.append(h('div',{class:'kopfz'},bild(x.image),h('div',{},h('b',{},x.title),h('span',{class:'leise'},x.artist))),
-      teil(einzeln?'Als Nächstes spielen':'Alle Lieder als Nächstes',null,()=>{zu();wuensche(x,'next',!einzeln)}),teil(einzeln?'Hinter die Wünsche stellen':'Alle Lieder hinter die Wünsche',null,()=>{zu();wuensche(x,'wishes',!einzeln)}),
-      ...(einzeln&&x.artist_uri?[teil('Mehr von '+x.artist.split(',')[0],null,()=>{zu();oeffne({uri:x.artist_uri,zu:suche})})]:[]),...(einzeln&&x.album_uri?[teil('Album ansehen',x.album,()=>{zu();oeffne({uri:x.album_uri,zu:suche})})]:[]),
+      teil(einzeln?'Als Nächstes spielen':'Alle Lieder als Nächstes',null,()=>{zu();einzeln?wuensche(x,'next'):alle(x,0,'next')}),teil(einzeln?'Hinter die Wünsche stellen':'Alle Lieder hinter die Wünsche',null,()=>{zu();einzeln?wuensche(x,'wishes'):alle(x,0,'wishes')}),
+      ...(einzeln&&x.artist_uri?[teil('Mehr von '+x.artist.split(',')[0],null,()=>{zu();oeffne({uri:x.artist_uri,zu:wieder})})]:[]),...(einzeln&&x.album_uri?[teil('Album ansehen',x.album,()=>{zu();oeffne({uri:x.album_uri,zu:wieder})})]:[]),
       heikel('Jetzt sofort spielen','Bricht das laufende Lied ab, die Warteschlange bleibt','Laufendes Lied wirklich abbrechen?',()=>mach({action:'play',uri:x.uri}).then(()=>melde('Los geht’s'),pech)),
       ...(!einzeln&&!gast?[heikel('Warteschlange ersetzen','Alles raus, auch die Wünsche','Wirklich alles ersetzen?',()=>mach({action:'replace',uri:x.uri}).then(()=>melde('Die Warteschlange ist jetzt „'+x.title+'“'),pech))]:[]),
       h('button',{onclick:zu,style:'text-align:center;background:none'},'Schließen'));
@@ -138,5 +155,5 @@ export function macheMusik({h,svg,zeit,ruf,zurueck,spiele,ZEICHEN}){
   malGast();
   // Nach einer Minute ohne Beruehrung steht fuer den naechsten Gast wieder alles auf Anfang
   el.addEventListener('pointerdown',()=>ruhe=Date.now(),true);el.addEventListener('keydown',()=>ruhe=Date.now(),true);
-  setInterval(()=>{if(!sichtbar||document.hidden)return;if(!zieht)holeReihe();if(gast&&ruhe&&Date.now()-ruhe>75000){ruhe=0;feld.value='';feld.blur();el.querySelectorAll('dialog').forEach(d=>d.close());wo='wishes';malWo();liste.scrollTop=0;start()}},2500);
+  setInterval(()=>{if(!sichtbar||document.hidden)return;if(!zieht)holeReihe();if(gast&&ruhe&&Date.now()-ruhe>75000){ruhe=0;feld.value='';filter='';feld.blur();el.querySelectorAll('dialog').forEach(d=>d.close());wo='wishes';malWo();liste.scrollTop=0;start()}},2500);
   return{element:el,gast:()=>gast,zeige:w=>{sichtbar=w;el.hidden=!w;if(w){holeReihe();if(!feld.value)start()}}}}

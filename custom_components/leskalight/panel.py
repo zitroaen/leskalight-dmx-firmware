@@ -187,13 +187,13 @@ async def ws_room(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     await _antworte(connection, msg["id"], tu())
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/search", vol.Required("text"): vol.All(str, vol.Length(min=2, max=120)), vol.Optional("more", default=False): bool})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/search", vol.Required("text"): vol.All(str, vol.Length(min=2, max=120)), vol.Optional("more", default=False): bool, vol.Optional("own", default=False): bool})
 @websocket_api.async_response
 async def ws_search(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Musik suchen."""
 
     async def tu() -> dict[str, Any]:
-        return await _zentrale(hass).wuensche.suche(msg["text"], msg["more"])
+        return await _zentrale(hass).wuensche.suche(msg["text"], msg["more"], msg["own"])
 
     await _antworte(connection, msg["id"], tu())
 
