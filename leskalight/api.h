@@ -56,6 +56,7 @@ String speichereRig(const String &text) {
   String alt = rigText(), m = uebernimmRig(text);
   if (m.length()) return m;
   // Erst vollstaendig schreiben, dann umbenennen: Ein Stromausfall kostet hoechstens die letzte Aenderung
+  FlashZugriff schutz;
   File f = LittleFS.open(RIG_NEU, "w");
   bool gut = f && f.print(text) == text.length();
   f.close();
@@ -101,6 +102,7 @@ void sichereWahl() {
   if (!speicherDa) return;
   JsonDocument d;
   { Sperre s; wahlNach(d.to<JsonObject>()); d["bpm"] = takt.bpm(); d["mode"] = modus == AUS ? "off" : "auto"; }
+  FlashZugriff schutz;
   File f = LittleFS.open("/wahl.neu", "w");
   if (f) { serializeJson(d, f); f.close(); LittleFS.rename("/wahl.neu", WAHL_DATEI); }
 }
@@ -146,6 +148,7 @@ String speichereShow(const String &text) {
   if (p < 0) return "Hoechstens fuenf eigene Shows, loesche erst eine";
   String m = ladeShow(text);
   if (m.length()) return m;
+  FlashZugriff schutz;
   LittleFS.mkdir(SHOWS);
   File f = LittleFS.open("/show.neu", "w"); bool gut = f && f.print(text) == text.length(); f.close();
   wahlSpeichernUm = millis() + 3000;
@@ -157,6 +160,7 @@ String loescheShow(const String &text) {
   String name = showName(text); int p = showPlatz(name, false);
   if (p < 0) return "Diese Show gibt es nicht";
   if (name == showDaten->name) ladeShow(STANDARD_SHOW);
+  FlashZugriff schutz;
   LittleFS.remove(showPfad(p)); showNamen[p] = ""; wahlSpeichernUm = millis() + 3000;
   return "";
 }

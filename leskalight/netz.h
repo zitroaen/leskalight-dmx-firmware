@@ -94,6 +94,7 @@ void firmwareFertig() {
 }
 
 void speichereWlan(const String &n, const String &p) {
+  FlashZugriff schutz;
   Preferences d; d.begin("wlan", false); d.putString("name", n); d.putString("passwort", p); d.end();
   neustartUm = millis() + 1500;
 }

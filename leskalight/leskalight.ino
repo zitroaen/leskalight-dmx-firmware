@@ -86,7 +86,6 @@ void setup() {
   starteDmx();                    // zuerst das Licht, dann das Netz
   hilfe();
   starteSelbsttest();
-  starteMikro();
 #ifndef OHNE_WLAN
   starteNetz();
 #endif
@@ -107,6 +106,8 @@ void loop() {
   }
   static uint32_t naechsterTest = 0;
   if (ungeprueft && (int32_t)(millis() - naechsterTest) >= 0) { naechsterTest = millis() + 15000; pruefeSelbsttest(online()); }
+  static bool mikroAn = false;
+  if (!mikroAn && !ungeprueft && (online() || millis() > 30000)) { mikroAn = true; starteMikro(); }
   sichereWahl();
   delay(2);
 }

@@ -46,6 +46,9 @@ enum Quelle : uint8_t { Q_AUTO, Q_MA, Q_MIKRO, Q_TEMPO };
 Quelle quelle = Q_AUTO;
 Quelle aktiv = Q_TEMPO;           // was gerade wirklich den Takt gibt
 bool mikroHoert = false;          // Mikrofon liefert Musik
+// Solange der ADC fuers Mikrofon laeuft, stuerzt der ESP32 beim Loeschen im Flash ab. Deshalb pausiert das Mikrofon bei jedem Schreiben.
+volatile int mikroPause = 0; volatile bool mikroMisst = false;
+struct FlashZugriff { FlashZugriff() { mikroPause = mikroPause + 1; while (mikroMisst) delay(2); } ~FlashZugriff() { mikroPause = mikroPause - 1; } };
 float master = 1;                 // Helligkeit fuer alles
 int vorlauf = 40;                 // Millisekunden, so viel frueher kommt das Licht
 bool blitzTaste = false, strobeTaste = false;

@@ -17,14 +17,22 @@ void mikroTask(void *) {
   k.pattern_num = 1; k.adc_pattern = &p; k.sample_freq_hz = MIKRO_RATE; k.conv_mode = ADC_CONV_SINGLE_UNIT_1; k.format = ADC_DIGI_OUTPUT_FORMAT_TYPE1;
   esp_err_t e = adc_continuous_new_handle(&c, &adc);
   if (e == ESP_OK) e = adc_continuous_config(adc, &k);
-  if (e == ESP_OK) e = adc_continuous_start(adc);
   if (e != ESP_OK) { Serial.printf("Mikrofon: %s\n", esp_err_to_name(e)); vTaskDelete(NULL); return; }
 
   static uint16_t roh[MIKRO_BLOCK];
   static float x[MIKRO_BLOCK];
   float mitte = 0, laut = 0, gut = 0, musik = 0; bool erster = true;
   double uhr = 0, schritt = MIKRO_BLOCK / (double)MIKRO_RATE;
+  auto warte = [] { for (;;) { while (mikroPause) vTaskDelay(pdMS_TO_TICKS(5)); mikroMisst = true; if (!mikroPause) return; mikroMisst = false; } };
+  warte(); adc_continuous_start(adc);
+  uint32_t bloecke = 0;
   for (;;) {
+    if (mikroPause) { adc_continuous_stop(adc); mikroMisst = false; warte(); adc_continuous_start(adc); }
+    if (++bloecke == 500 && !mikroDa) {                    // nach fuenf Sekunden nichts gefunden: ganz abschalten
+      adc_continuous_stop(adc); adc_continuous_deinit(adc); mikroMisst = false;
+      Serial.printf("Mikrofon: nicht gefunden, Ruhelage %.2f V, Kontrolle mit analogRead %d\n", mikroVolt, analogRead(PIN_MIKRO));
+      vTaskDelete(NULL); return;
+    }
     uint32_t n = 0;
     if (adc_continuous_read(adc, (uint8_t *)roh, sizeof roh, &n, 200) != ESP_OK || n < 2) { mikroDa = mikroHoert = false; continue; }
     double t = sek();
@@ -53,6 +61,7 @@ void mikroTask(void *) {
   }
 }
 
+// Erst starten, wenn das WLAN steht und eine neue Version bestaetigt ist, denn beides schreibt ins Flash
 void starteMikro() {
 #ifndef OHNE_MIKRO
   pinMode(PIN_MIKRO_GAIN, INPUT);

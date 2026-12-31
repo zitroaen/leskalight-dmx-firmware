@@ -89,6 +89,7 @@ void installiere() {
   Serial.printf("Update: lade Version %s\n", neueste.version);
   eingefroren = true; ledMuster = LED_UPDATE_LAEUFT;
 
+  FlashZugriff schutz;
   esp_http_client_config_t http = httpEinstellungen(url);
   esp_https_ota_config_t ota = {};
   ota.http_config = &http;
@@ -118,10 +119,11 @@ void installiere() {
 // ---------- Uebertragung aus Home Assistant ----------
 // Nur wer den Schluessel kennt, darf Firmware uebertragen. Den bekommt der Erste, der fragt.
 // Danach gibt es einen neuen nur innerhalb einer Minute, nachdem Pin 14 mit GND verbunden war.
-String updateSchluessel() { Preferences d; d.begin("update", false); String s = d.getString("schluessel", ""); d.end(); return s; }
+String updateSchluessel() { FlashZugriff schutz; Preferences d; d.begin("update", false); String s = d.getString("schluessel", ""); d.end(); return s; }
 String neuerSchluessel() {
   if (updateSchluessel().length() && !(koppelnBis && (int32_t)(millis() - koppelnBis) < 0)) return "";
   char t[65]; for (int i = 0; i < 8; i++) snprintf(t + 8 * i, 9, "%08x", (unsigned)esp_random());
+  FlashZugriff schutz;
   Preferences d; d.begin("update", false); d.putString("schluessel", t); d.end();
   koppelnBis = 0;
   return t;
@@ -154,6 +156,7 @@ class Empfang {
     if (!platz || laenge < 100000 || laenge > (int)platz->size) { fehler = "Falsche Groesse"; return; }
     Serial.printf("Update: Home Assistant uebertraegt %d Bytes\n", laenge);
     eingefroren = true; ledMuster = LED_UPDATE_LAEUFT;
+    schutz = new FlashZugriff();                             // Mikrofon aus, bis die Uebertragung vorbei ist
     esp_err_t e = esp_ota_begin(platz, OTA_WITH_SEQUENTIAL_WRITES, &ota);
     if (e != ESP_OK) { fehler = esp_err_to_name(e); ende(); return; }
     mbedtls_sha256_init(&summe); mbedtls_sha256_starts(&summe, 0); offen = true;
@@ -180,7 +183,8 @@ class Empfang {
   }
  private:
   bool offen = false; esp_ota_handle_t ota = 0; const esp_partition_t *platz = nullptr; mbedtls_sha256_context summe; int groesse = 0, bekommen = 0; String soll;
-  void ende() { eingefroren = false; ledMuster = LED_UPDATE_DA; updateStatus = "Uebertragung fehlgeschlagen: " + fehler; Serial.println("Update: " + updateStatus); }
+  FlashZugriff *schutz = nullptr;
+  void ende() { delete schutz; schutz = nullptr; eingefroren = false; ledMuster = LED_UPDATE_DA; updateStatus = "Uebertragung fehlgeschlagen: " + fehler; Serial.println("Update: " + updateStatus); }
 } empfang;
 
 // ---------- Selbsttest nach einem Update ----------
@@ -195,11 +199,12 @@ void starteSelbsttest() {
 void pruefeSelbsttest(bool online) {
   if (!ungeprueft) return;
   if (online && pakete > 300 && (haDa() || sucheUpdate() || githubDa)) {   // Licht, WLAN und Update-Weg funktionieren
-    esp_ota_mark_app_valid_cancel_rollback(); ungeprueft = false;
+    { FlashZugriff schutz; esp_ota_mark_app_valid_cancel_rollback(); }
+    ungeprueft = false;
     Serial.println("Selbsttest: bestanden, Version wird behalten");
   } else if (millis() > 5 * 60 * 1000UL) {
     Serial.println("Selbsttest: nicht bestanden, zurueck zur alten Version");
     Serial.flush();
-    esp_ota_mark_app_invalid_rollback_and_reboot();
+    FlashZugriff schutz; esp_ota_mark_app_invalid_rollback_and_reboot();
   }
 }
