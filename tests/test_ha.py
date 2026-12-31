@@ -226,6 +226,30 @@ async def test_musik_von_music_assistant(hass, geraet, server):
     assert await hass.config_entries.async_unload(e.entry_id)
 
 
+async def test_takt_ohne_smart_fades(hass, geraet, server):
+    """Echter Sendspin-Server ohne Schläge: Die Integration findet den Takt im Spektrum."""
+    from time import monotonic
+
+    e = await richte_ein(hass, geraet, sendspin_host="127.0.0.1")
+    z = e.runtime_data
+    await bis(lambda: z.verbindung.zustand != "getrennt")
+    await freigeben(server, z.verbindung.client_id)
+    await bis(lambda: z.verbindung.zustand == "verbunden")
+    strom = server.get_client(z.verbindung.client_id).group.start_stream()
+    pcm, schritt, anfang = kick(12), RATE // 10 * 4, None
+    for o in range(0, len(pcm), schritt):
+        strom.prepare_audio(pcm[o : o + schritt], FMT)
+        start = await strom.commit_audio()
+        anfang = anfang or start
+        await strom.sleep_to_limit_buffer(1_500_000)
+    d = next(d for _, d in reversed(geraet.pakete) if d["play"] and d["beats"])
+    null = (monotonic() * 1e6 + z.verbindung.eigene_zeit(anfang)) / 1000 + geraet.versatz
+    abw = [(ms - null) / 500 for ms, _ in d["beats"]]
+    print("Abweichung ms", [round((a - round(a)) * 500) for a in abw])
+    assert abs(d["bpm"] - 120) < 1.5 and max(abs(a - round(a)) * 500 for a in abw) < 60  # aiosendspin 10 datiert die Bilder etwa 45 ms später als Version 14, die Music Assistant benutzt
+    assert await hass.config_entries.async_unload(e.entry_id)
+
+
 class Liste(list):
     def get(self, i):
         return next((p for p in self if p.player_id == i), None)

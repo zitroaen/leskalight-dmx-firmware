@@ -1,7 +1,7 @@
 import math
 
 from custom_components.leskalight.ki import lies_antwort, verbinde_mit_basis
-from custom_components.leskalight.musik import AUFBAU, DROP, GROOVE, RUHIG, STILLE, Fahrplan, einwuerfe, lichtfarben
+from custom_components.leskalight.musik import AUFBAU, DROP, GROOVE, RUHIG, STILLE, Fahrplan, Taktsuche, einwuerfe, lichtfarben
 
 
 def _wert(amp):
@@ -73,3 +73,28 @@ def test_ki_antwort():
     basis = {"sections": {k: ["A"] for k in ("silence", "calm", "groove", "build", "drop")}, "cues": {"A": [{}], "F": [{}], "Z": [{}]}, "bumps": {"f": {"cue": "F"}}, "palettes": {"P": []}}
     s = verbinde_mit_basis(basis, {"cues": {"N": [{}], "U": [{}]}, "sections": {"drop": ["N", "fehlt"]}}, "Neu")
     assert s["sections"]["drop"] == ["N"] and s["sections"]["calm"] == ["A"] and set(s["cues"]) == {"A", "F", "N"} and s["name"] == "Neu"
+
+
+def test_takt_aus_dem_spektrum():
+    """Ohne Schläge von Music Assistant: Tempo und Lage selbst finden, auch nach einem Wechsel. Ton kommt 5 s voraus."""
+    p = Fahrplan()
+    for i in range(50 * 60):
+        t = i / 50
+        bpm, start = (124, 0.3) if t < 30 else (98, 30.2)
+        ph = ((t - start) * bpm / 60) % 1 * 60 / bpm
+        halb = ph % (30 / bpm)
+        werte = [_wert(0.6 * math.exp(-10 * ph))] * 2 + [_wert(0.05)] * 8 + [_wert(0.01 + 0.08 * math.exp(-40 * halb))] * 6
+        p.spektrum(int(t * 1e6) + 10_000_000, werte)
+        if t in (25, 55):
+            s, _ = p.ausschnitt(int((t - 5) * 1e6) + 10_000_000)
+            assert abs(p.bpm / bpm - 1) < 0.01 and len(s) == 18 and p.bilder[-1].teil == GROOVE
+            nr = [n for _, n in s]
+            assert nr == list(range(nr[0], nr[0] + 18)) and nr[0] > 0
+            for zeit, _ in s:
+                x = ((zeit - 10_000_000) / 1e6 - start) * bpm / 60
+                assert abs(x - round(x)) * 60 / bpm < 0.03
+    # Kein klarer Takt: lieber nichts melden
+    k = Taktsuche()
+    for i in range(500):
+        k.nimm(i * 20_000 + 1, [0.1] * 16)
+    assert k.ausschnitt(9_000_000, 18) == []

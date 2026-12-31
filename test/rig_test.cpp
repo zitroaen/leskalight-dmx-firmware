@@ -30,6 +30,13 @@ int main() {
   // Dunkel heisst wirklich dunkel, auch ohne Strobe
   z.dim = 0; z.strobe = 1; rechne(rig.f[0], z, d); SOLL(d[118] == 0 && d[119] == 0 && d[123] == 0);
 
+  // Hellball: Strobe laeuft umgekehrt (grosser Wert = langsam), Programme bleiben aus, bei Dunkelheit alles aus
+  Zustand b5; b5.r = 1; b5.b = 0.5f; b5.dim = 1; b5.rot = 0.5f; rechne(rig.f[4], b5, d);
+  const uint8_t ball[6] = {0, 255, 0, 128, 192, 0}; SOLL(!memcmp(d + 157, ball, 6)); SOLL(d[163] == 77);
+  b5.strobe = 1; rechne(rig.f[4], b5, d); SOLL(d[157] == 128);
+  b5.dim = 0; b5.rot = 0; rechne(rig.f[4], b5, d); SOLL(!d[157] && !d[158] && !d[160] && !d[161]);
+  SOLL(lies(ersetze(s, "\"type\":\"hellball-3\"", "\"type\":\"diamond-dome-2\"")));
+
   // Dome: kein Dimmer-Kanal, Bernstein und UV, Strobe ab 10, Motor ab 128
   Zustand e; e.r = 1; e.g = 0.5f; e.dim = 1; rechne(rig.f[4], e, d);
   const uint8_t dome1[9] = {0, 0, 0, 0, 255, 0, 0, 0, 0}; SOLL(!memcmp(d + 157, dome1, 9));
@@ -53,8 +60,8 @@ int main() {
   // Fehlerhafte Dateien
   SOLL(!lies("{}")); SOLL(!lies("[]")); SOLL(!lies("{\"format\":2,\"types\":[],\"fixtures\":[]}"));
   SOLL(lies("{\"format\":1,\"types\":[],\"fixtures\":[]}")); SOLL(rig.anzahl == 0);
-  SOLL(!lies(ersetze(s, "\"address\":157", "\"address\":505"))); SOLL(strstr(meldung, "504"));
-  SOLL(lies(ersetze(s, "\"address\":157", "\"address\":504")));
+  SOLL(!lies(ersetze(s, "\"address\":157", "\"address\":508"))); SOLL(strstr(meldung, "507"));
+  SOLL(lies(ersetze(s, "\"address\":157", "\"address\":507")));
   SOLL(!lies(ersetze(s, "\"address\":157", "\"address\":0")));
   SOLL(!lies(ersetze(s, "\"id\":2", "\"id\":1")));
   SOLL(!lies(ersetze(s, "\"f\":\"uv\"", "\"f\":\"laser\"")));

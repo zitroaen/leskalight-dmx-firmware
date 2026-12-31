@@ -21,7 +21,7 @@ Die Integration in `custom_components/leskalight` bringt alles nach Home Assista
 1. HACS → Benutzerdefinierte Repositories → `https://github.com/zitroaen/leskalight-dmx-firmware`, Typ „Integration“, herunterladen und Home Assistant neu starten. Ohne HACS: `leskalight-homeassistant.zip` nach `config/custom_components/leskalight` entpacken
 2. Einstellungen → Geräte & Dienste → LeskaLight hinzufügen
 3. In Music Assistant bei den Playern „LeskaLight“ öffnen und erlauben. Kein Pairing nötig
-4. In Music Assistant unter den Audio-Analysen „Smart Fades“ einschalten, daher kommen die Schläge
+4. Den Takt findet die Integration selbst. Genauer wird er mit „Smart Fades“ in Music Assistant (Audio-Analyse), das braucht einen Prozessor mit AVX2
 
 Spielt ein Player, verbindet sich LeskaLight von selbst mit ihm („Musik von: Automatisch“). Sonos braucht dafür in Music Assistant zusätzlich AirPlay. Klappt das Verbinden nicht, kommen Titel und Farben trotzdem, der Takt dann vom Mikrofon.
 
