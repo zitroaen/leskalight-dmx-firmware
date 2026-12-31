@@ -33,6 +33,11 @@ class Spieler:
         quelle = getattr(p.current_media, "source_id", None) or getattr(p, "active_source", None) or p.player_id
         return self._z.mass.player_queues.get(quelle) or self._z.mass.player_queues.get(p.player_id)
 
+    def _danach(self, s: Any) -> str | None:
+        """Nach einer Änderung an der Warteschlange meldet Music Assistant den nächsten Titel erst verspätet neu."""
+        d = self._z.wuensche.danach
+        return d[1] if d and d[0] == getattr(getattr(s, "current_item", None), "queue_item_id", None) else None
+
     def schlange(self) -> Any | None:
         """Warteschlange des Players, zu dem die Show läuft."""
         return self._schlange(p) if (p := self._player()) else None
@@ -63,7 +68,7 @@ class Spieler:
             "elapsed": pos / 1000 if (pos := self._z.position()) is not None else getattr(s, "corrected_elapsed_time", None),
             "lyrics": (t := self._z.liedtext)["key"],
             "karaoke": "sync" if t["lines"] else "plain" if t["plain"] else None,
-            "next": getattr(kommt, "name", None),
+            "next": self._danach(s) or getattr(kommt, "name", None),
             "crossfade": getattr(s, "crossfade_enabled", None),
             "volume": round(sum(x.volume_level for x in toene) / len(toene)) if toene else None,
             "fading": self.blendet,

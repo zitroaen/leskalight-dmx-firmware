@@ -40,6 +40,7 @@ class Wuensche:
     def __init__(self, zentrale: Any) -> None:
         self._z = zentrale
         self._schloss = asyncio.Lock()
+        self.danach: tuple[str, str] | None = None  # laufender Titel und Name des nächsten
         self._ids: list[str] = list(zentrale.merk.get("wuensche", []))
 
     def geladen(self) -> None:
@@ -175,6 +176,8 @@ class Wuensche:
             return d | {"id": q.queue_item_id, "duration": q.duration or d["duration"], "wish": q.queue_item_id in self._ids, "locked": i <= fest}
 
         reihe = [(ab + n, q) for n, q in enumerate(alle)]
+        lauf, kommt = next((q for i, q in reihe if i == jetzt), None), next((q for i, q in reihe if i > jetzt), None)
+        self.danach = (lauf.queue_item_id, kommt.name) if lauf and kommt else None
         return {
             "player": s.display_name,
             "playing": str(getattr(s.state, "value", s.state)) == "playing",

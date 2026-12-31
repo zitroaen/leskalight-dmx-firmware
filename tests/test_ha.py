@@ -633,6 +633,8 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
     await frage("queue_do", action="remove", item=r2["ids"][0])
     l = await frage("queue")
     assert [x["title"] for x in l["next"][:3]] == ["P81", "N", "A"] and l["current"]["title"] == "P80" and l["played"][-1]["title"] == "P79"
+    schl.s.current_item, schl.s.next_item, schl.s.crossfade_enabled = schl.t[80], SimpleNamespace(name="veraltet"), False
+    assert z.musik.stand()["next"] == "P81"
     assert not l["next"][6]["wish"] and l["next"][0]["locked"] and not l["next"][1]["locked"] and l["next"][1]["wish"] and not l["next"][9]["wish"]
     assert len(l["next"]) + len(l["played"]) + 1 + l["more"] <= len(schl.t)
     ids = {x["title"]: x["id"] for x in l["next"]}
