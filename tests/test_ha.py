@@ -110,7 +110,7 @@ async def test_bedienung(hass, geraet):
     e = await richte_ein(hass, geraet)
     eintraege = er.async_entries_for_config_entry(er.async_get(hass), e.entry_id)
     print(sorted(x.entity_id for x in eintraege))
-    assert len(eintraege) == 8 + 7 + 4 + 7 + 1 + 5 + 1
+    assert len(eintraege) == 8 + 8 + 4 + 7 + 1 + 5 + 1
     ruf = hass.services.async_call
 
     async def tu(bereich, dienst, schluessel, **daten):
