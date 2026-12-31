@@ -105,7 +105,7 @@ class Lichtpult extends HTMLElement{
     this.schau(()=>{if(!zieht&&Date.now()-(bahn.ruhe||0)>1500)mal(lies())});return h('div',{class:'fader '+klasse},h('span',{},name),bahn,zahl)}
   // Musik suchen und wuenschen, auf Wunsch nur fuer Gaeste
   musikseite(zeigen){
-    if(!this.wunsch){this.wunsch=macheMusik({h,svg,zeit,ZEICHEN,ruf:n=>this.ruf(n),zurueck:()=>this.musikseite(false),spiele:a=>this.spiele(a)});this.shadowRoot.append(this.wunsch.element)}
+    if(!this.wunsch){this.wunsch=macheMusik({h,svg,zeit,ZEICHEN,ruf:n=>this.ruf(n),zurueck:()=>this.musikseite(false),spiele:a=>this.ruf({type:'leskalight/music',action:a})});this.shadowRoot.append(this.wunsch.element)}
     this.wunsch.zeige(zeigen);this.wurzel.style.visibility=zeigen?'hidden':''}
   // Zimmerlampen aus Home Assistant, die in den Farben der Show mitleuchten
   raumlicht(){

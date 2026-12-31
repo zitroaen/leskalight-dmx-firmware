@@ -657,3 +657,14 @@ async def test_wuensche(hass, geraet, hass_ws_client, monkeypatch):
     assert "schon dran" in await frage("queue_do", action="move", item=ids["P81"], after=ids["A"])
     assert "nicht mehr" in await frage("queue_do", action="remove", item="weg")
     assert schl.art.count("replace") == 0 and schl.art.count("play") == 0
+
+
+def test_musikbefehle():
+    """Jeder Musikbefehl der Oberfläche muss auch angenommen werden."""
+    import re
+    from pathlib import Path
+
+    ordner = Path(__file__).parent.parent / "custom_components" / "leskalight"
+    erlaubt = set(re.findall(r'"(\w+)"', re.search(r'"action"\): vol\.In\(\[("next"[^\]]*)', (ordner / "panel.py").read_text()).group(1)))
+    benutzt = {b for d in ("pult.js", "musik.js") for b in re.findall(r"spiele\('(\w+)'", (ordner / "frontend" / d).read_text())}
+    assert {"next", "play_pause"} <= benutzt <= erlaubt

@@ -58,7 +58,7 @@ export function macheMusik({h,svg,zeit,ruf,zurueck,spiele,ZEICHEN}){
   let stand='',neueIds=new Set();
   function malReihe(){
     if(zieht)return;const c=q.current;jetzt.hidden=!c;
-    if(c){if(jetzt.dataset.id!==c.id+q.playing+gast){jetzt.dataset.id=c.id+q.playing+gast;jetzt.replaceChildren(bild(c.image),h('div',{class:'wer'},h('b',{},c.title),h('span',{class:'kl'},(q.playing?'Läuft gerade · ':'Pause · ')+c.artist),h('div',{class:'st'},balken)),...(gast?[]:[h('button',{'aria-label':q.playing?'Pause':'Abspielen',onclick:()=>spiele('play_pause').then(holeReihe)},svg(q.playing?ZEICHEN.pause:ZEICHEN.spiel)),h('button',{'aria-label':'Ausblenden und weiter',onclick:()=>spiele('fade_next')},svg(ZEICHEN.vor))]))}
+    if(c){if(jetzt.dataset.id!==c.id+q.playing+gast){jetzt.dataset.id=c.id+q.playing+gast;jetzt.replaceChildren(bild(c.image),h('div',{class:'wer'},h('b',{},c.title),h('span',{class:'kl'},(q.playing?'Läuft gerade · ':'Pause · ')+c.artist),h('div',{class:'st'},balken)),...(gast?[]:[h('button',{'aria-label':q.playing?'Pause':'Abspielen',onclick:()=>spiele('play_pause').then(holeReihe,pech)},svg(q.playing?ZEICHEN.pause:ZEICHEN.spiel)),h('button',{'aria-label':'Nächstes Lied',onclick:()=>spiele('next').then(holeReihe,pech)},svg(ZEICHEN.vor))]))}
       balken.style.width=c.duration?Math.min(100,vergangen()/c.duration*100)+'%':0}
     const neu=q.next.map(t=>t.id+t.wish+t.locked).join()+gast+q.more;
     if(neu!==stand){stand=neu;const oben=liste.scrollTop;
